@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>FDH 로그</title>
+<link rel="stylesheet" href="common.css">
+</head>
+<body>
+<div class="bar">
+  <strong>로그</strong>
+  <select id="view">
+    <option value="jobs">작업별(최신 상태)</option>
+    <option value="events">이벤트 전체</option>
+  </select>
+  <label>날짜 <input id="from" type="date"> ~ <input id="to" type="date"></label>
+  <select id="status"><option value="">전체 상태</option><option value="__unfinished">미완료 전체</option></select>
+  <select id="site"><option value="">전체 사이트</option></select>
+  <input id="q" type="search" placeholder="텍스트 검색" size="20">
+  <button id="resume" disabled>이어 받기</button>
+  <button id="restart" disabled>다시 받기</button>
+  <span class="grow"></span>
+  <button id="colbtn">컬럼</button>
+  <button id="csv">CSV</button>
+  <button id="json">JSON</button>
+  <button id="clear">로그 삭제</button>
+  <span id="count"></span>
+  <div id="cols" class="cols"></div>
+</div>
+<div class="wrap">
+  <p id="msg" class="muted"></p>
+  <table><thead><tr id="head"></tr></thead><tbody id="body"></tbody></table>
+</div>
+<script type="module" src="log.js"></script>
+</body>
+</html>

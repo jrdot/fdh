@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>FDH 파일목록</title>
+<link rel="stylesheet" href="common.css">
+</head>
+<body>
+<div class="bar">
+  <strong>파일목록</strong>
+  <input id="q" type="search" placeholder="영상코드·파일명 검색" size="28">
+  <select id="src"><option value="">전체 출처</option><option value="upload">업로드</option><option value="download">다운로드</option></select>
+  <button id="upload">업로드</button>
+  <input id="file" type="file" multiple accept=".txt,.csv,.json,.xml,.tsv,text/*,application/json" hidden>
+  <button id="export">list.txt 내보내기</button>
+  <button id="delsel" disabled>선택 삭제</button>
+  <button id="delall">전체 삭제</button>
+  <span class="grow"></span>
+  <span id="msg" class="muted"></span>
+  <span id="count"></span>
+</div>
+<div class="wrap">
+  <table>
+    <thead><tr><th><input type="checkbox" id="chkall"></th><th>영상코드</th><th>파일명</th><th>출처</th><th>추가 일시</th></tr></thead>
+    <tbody id="body"></tbody>
+  </table>
+  <p id="more" class="muted"></p>
+</div>
+<script type="module" src="files.js"></script>
+</body>
+</html>

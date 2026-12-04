@@ -1,0 +1,19 @@
+* { box-sizing: border-box; }
+body { font: 13px system-ui, "Malgun Gothic", sans-serif; margin: 0; width: 520px; color: #202124; }
+header, footer { display: flex; gap: 6px; align-items: center; padding: 8px 10px; background: #f6f8fa; }
+header { border-bottom: 1px solid #ddd; }
+footer { border-top: 1px solid #ddd; flex-wrap: wrap; font-size: 12px; }
+.grow { flex: 1; }
+section { padding: 4px 10px 8px; max-height: 300px; overflow: auto; }
+h2 { font-size: 12px; color: #555; margin: 6px 0; }
+button { font: inherit; padding: 2px 8px; cursor: pointer; }
+input, select { font: inherit; }
+.item { border: 1px solid #ddd; border-radius: 6px; padding: 6px; margin-bottom: 6px; }
+.item .row { display: flex; gap: 6px; align-items: center; margin-top: 4px; }
+.item input.name { flex: 1; min-width: 0; }
+.meta { color: #666; font-size: 11px; overflow-wrap: anywhere; }
+.dup { color: #c5221f; font-weight: 600; font-size: 12px; margin-top: 4px; }
+.muted { color: #777; }
+.bar { height: 5px; background: #e8eaed; border-radius: 3px; overflow: hidden; margin-top: 4px; }
+.bar > i { display: block; height: 100%; background: #1a73e8; }
+.st-completed { color: #137333; } .st-failed, .st-blocked { color: #c5221f; } .st-incomplete, .st-interrupted, .st-cancelled { color: #b06000; }

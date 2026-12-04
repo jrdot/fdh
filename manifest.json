@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "File Download Helper",
+  "short_name": "FDH",
+  "version": "0.1.0",
+  "description": "웹 페이지의 HLS·미디어 파일을 감지해 저장하고, 보유 목록 기준으로 중복 다운로드를 막음",
+  "minimum_chrome_version": "116",
+  "background": { "service_worker": "src/background/service.js", "type": "module" },
+  "action": { "default_title": "FDH", "default_popup": "src/popup/popup.html" },
+  "permissions": [
+    "tabs",
+    "webNavigation",
+    "webRequest",
+    "declarativeNetRequestWithHostAccess",
+    "downloads",
+    "offscreen",
+    "storage",
+    "unlimitedStorage"
+  ],
+  "host_permissions": ["<all_urls>"]
+}
