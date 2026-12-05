@@ -17,7 +17,8 @@ export const BADGE = {
   completed: { text: "✓", color: "#04B014", textColor: "#FFFFFF" },
 };
 
-// s: { jobs, detected: [{ dup }], scanning, unseenError, unseenComplete }
+// s: { jobs, detected: [{ dup }], scanning, unseenError, unseenComplete, off }
+// off: 설정에서 툴바 표시를 끈 상태 이름 Set. 꺼진 상태는 건너뛰고 다음 순위를 보임
 // 반환: { state, text, color, textColor, grey }
 export function badgeState(s) {
   const jobs = s.jobs ?? [];
@@ -38,7 +39,7 @@ export function badgeState(s) {
   const count = { downloading: running, found: fresh, dup: dups };
 
   for (const state of ORDER) {
-    if (!hit[state]) continue;
+    if (!hit[state] || s.off?.has(state)) continue;
 
     // 검색 종료는 아이콘만 회색으로 바꾸고 배지는 없음
     if (state === "none") return { state, text: "", color: null, textColor: null, grey: true };

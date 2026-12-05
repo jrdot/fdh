@@ -118,7 +118,7 @@ function detectCard(e) {
   };
 
   card.append(name, el("div", { className: "body" },
-    thumb(e.poster, variant?.duration),
+    thumb(e.poster, variant?.duration || e.duration),
     el("div", { className: "info" }, el("div", { className: "row" }, sizeEl, fmt, go), meta)));
   showDup();
   refreshDup();
@@ -251,7 +251,9 @@ $("openLog").append(icon("list", 20));
 $("openSettings").append(icon("gear", 20));
 $("theme").onclick = async () => { await toggleTheme(); themeIcon(); };
 $("openLog").onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL("src/pages/log.html") });
-$("openSettings").onclick = () => chrome.runtime.openOptionsPage();
+// 확장을 다시 불러오기 전(manifest에 설정 페이지가 없을 때)에도 열리게 직접 탭으로 여는 길을 둠
+$("openSettings").onclick = () => chrome.runtime.openOptionsPage().catch(() =>
+  chrome.tabs.create({ url: chrome.runtime.getURL("src/options/options.html") }));
 
 (async () => {
   await applyTheme();

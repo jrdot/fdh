@@ -3,6 +3,7 @@
 // 실행: node tools/hls-test-server.js  → http://localhost:8787/
 import http from "node:http";
 import crypto from "node:crypto";
+import zlib from "node:zlib";
 
 const PORT = Number(process.env.PORT || 8787);
 const SEGMENTS = 30;
@@ -47,8 +48,32 @@ const page = `<!doctype html><meta charset="utf-8"><title>TEST-001 테스트 영
 <p>로드되면 master playlist를 요청함. FDH 팝업에서 감지 항목을 확인함</p>
 <p>기대 sha256(복호화 결합 결과, 720p): <code>${expected}</code></p>
 <p><a href="/direct.mp4">직접 파일(2MB) 링크</a> — 아래 video 태그가 요청함</p>
-<video src="/direct.mp4" controls width="320"></video>
+<meta property="og:image" content="/poster.png">
+<video src="/direct.mp4" poster="/poster.png" controls width="320"></video>
 <script>fetch("/hls/master.m3u8").then(r => r.text()).then(t => document.body.insertAdjacentHTML("beforeend", "<pre>" + t + "</pre>"));</script>`;
+
+// 섬네일 검증용 포스터: 320×180 그라데이션 PNG를 직접 만듦(의존성 없음)
+const POSTER = (() => {
+  const W = 320, H = 180;
+  const raw = Buffer.alloc((W * 3 + 1) * H);
+  for (let y = 0; y < H; y++) {
+    raw[y * (W * 3 + 1)] = 0;
+    for (let x = 0; x < W; x++) {
+      const o = y * (W * 3 + 1) + 1 + x * 3;
+      raw[o] = 30 + (x * 200) / W; raw[o + 1] = 80 + (y * 120) / H; raw[o + 2] = 200;
+    }
+  }
+  const crcT = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+  const crc = (b) => { let c = 0xffffffff; for (const x of b) c = crcT[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const chunk = (type, data) => {
+    const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
+    const td = Buffer.concat([Buffer.from(type), data]);
+    const c = Buffer.alloc(4); c.writeUInt32BE(crc(td));
+    return Buffer.concat([len, td, c]);
+  };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(W, 0); ihdr.writeUInt32BE(H, 4); ihdr[8] = 8; ihdr[9] = 2;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", zlib.deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
+})();
 
 http.createServer((req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
@@ -79,6 +104,7 @@ http.createServer((req, res) => {
     const delay = Number(process.env.SEG_DELAY_MS) || 0;
     return void setTimeout(() => { res.writeHead(200, { "content-type": "video/mp2t" }); res.end(encrypt(i, SEQ)); }, delay);
   }
+  if (p === "/poster.png") { res.writeHead(200, { "content-type": "image/png" }); return res.end(POSTER); }
   if (p === "/direct.mp4") {
     const body = Buffer.alloc(2 * 1024 * 1024, 7);
     res.writeHead(200, { "content-type": "video/mp4", "content-length": body.length, "accept-ranges": "none" });

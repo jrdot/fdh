@@ -1,46 +1,32 @@
-// 앱 아이콘을 OffscreenCanvas로 그림. 파란 둥근 사각형 + 흰 받기 화살표(Penpot "앱 아이콘" 시안)
-// 아이콘 파일이 생기기 전까지 툴바 아이콘·알림 아이콘에 씀
+// 앱 아이콘. 툴바 16·32는 icons/의 PNG를 쓰고, 회색(검색 종료) 버전은 같은 PNG에서 색만 바꿔 만듦
 
-export const ICON_BLUE = "#0176F9";
-export const ICON_GREY = "#8A8A92";
+export const NOTIFY_ICON = "/icons/icon128.png";
+const TOOLBAR = { 16: "/icons/icon16.png", 32: "/icons/icon32.png" };
+const GREY = [0x8a, 0x8a, 0x92];
 
-export function drawIcon(size, color = ICON_BLUE) {
-  const c = new OffscreenCanvas(size, size);
-  const g = c.getContext("2d");
-  const r = size * 0.22;
-  g.fillStyle = color;
-  g.beginPath();
-  g.roundRect(0, 0, size, size, r);
-  g.fill();
-
-  // 화살표 줄기, 촉, 바닥 선
-  g.strokeStyle = "#FFFFFF";
-  g.lineWidth = Math.max(1.5, size * 0.09);
-  g.lineCap = "round";
-  g.lineJoin = "round";
-  const cx = size / 2;
-  g.beginPath();
-  g.moveTo(cx, size * 0.2);
-  g.lineTo(cx, size * 0.62);
-  g.moveTo(size * 0.32, size * 0.45);
-  g.lineTo(cx, size * 0.63);
-  g.lineTo(size * 0.68, size * 0.45);
-  g.moveTo(size * 0.24, size * 0.8);
-  g.lineTo(size * 0.76, size * 0.8);
-  g.stroke();
-  return c;
+async function load(url) {
+  const bmp = await createImageBitmap(await (await fetch(chrome.runtime.getURL(url))).blob());
+  const g = new OffscreenCanvas(bmp.width, bmp.height).getContext("2d");
+  g.drawImage(bmp, 0, 0);
+  return g.getImageData(0, 0, bmp.width, bmp.height);
 }
 
-export function iconImageData(color) {
-  const out = {};
-  for (const s of [16, 32]) out[s] = drawIcon(s, color).getContext("2d").getImageData(0, 0, s, s);
-  return out;
+// 파랑(#0176F9)과 흰색이 섞인 픽셀을 회색과 흰색의 같은 비율로 바꿈. 빨강 채널(파랑 1, 흰색 255)로 섞인 비율을 구함
+function toGrey(img) {
+  const d = new Uint8ClampedArray(img.data);
+  for (let i = 0; i < d.length; i += 4) {
+    const t = Math.min(1, Math.max(0, (d[i] - 1) / 254));
+    for (let c = 0; c < 3; c++) d[i + c] = GREY[c] + t * (255 - GREY[c]);
+  }
+  return new ImageData(d, img.width, img.height);
 }
 
-export async function iconDataUrl(size = 128, color = ICON_BLUE) {
-  const blob = await drawIcon(size, color).convertToBlob({ type: "image/png" });
-  const bytes = new Uint8Array(await blob.arrayBuffer());
-  let bin = "";
-  for (const b of bytes) bin += String.fromCharCode(b);
-  return `data:image/png;base64,${btoa(bin)}`;
+// { normal: {16, 32}, grey: {16, 32} } ImageData
+export async function toolbarIcons() {
+  const normal = {}, grey = {};
+  for (const [s, url] of Object.entries(TOOLBAR)) {
+    normal[s] = await load(url);
+    grey[s] = toGrey(normal[s]);
+  }
+  return { normal, grey };
 }

@@ -39,11 +39,11 @@
 
 ## 3. UI 개선 구현 (시안 확정 후)
 - [x] 디자인 토큰 CSS(다크·라이트 변수), 테마 전환(시스템/라이트/다크) — `src/ui/tokens.css`, `theme.js`
-- [~] 새 패널 UI: 작업 카드, 기능 버튼, 진행 바, 헤더 메뉴, 감지 카드 중복 표시 완료. 섬네일 미완
+- [x] 새 패널 UI: 섬네일, 작업 카드, 기능 버튼, 진행 바, 헤더 메뉴, 감지 카드 중복 표시
 - [x] 일시정지·재개 (worker 중단 + 이어 받기 재사용, 직접 파일은 downloads.pause) — E2E sha256 일치
 - [x] 파일 삭제: `chrome.downloads.removeFile` + 목록 삭제(로그·파일목록은 유지)
 - [x] 폴더 열기: `chrome.downloads.show`
-- [ ] 섬네일 수집 (페이지 poster/og:image 등)
+- [x] 섬네일 수집 (video poster > og:image, 224×144 JPEG data URL로 줄여 보관, `scripting` 권한)
 - [x] 상태 표시: `chrome.action` 배지·아이콘(우선순위 `src/lib/status.js`), `chrome.notifications`(완료·실패·중복)
 - [ ] 단축키: `chrome.commands` 3종 (앱 열기·닫기, 로그, 받기)
 - [ ] 패널 형태: popup / `chrome.windows` / `chrome.sidePanel` / 페이지 안 플로팅 패널(content script) / 전체 탭 관리 화면

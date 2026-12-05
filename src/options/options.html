@@ -4,47 +4,116 @@
 <meta charset="utf-8">
 <title>FDH 설정</title>
 <link rel="stylesheet" href="../ui/tokens.css">
-<style>
-  body { margin: 0; background: var(--bg); color: var(--fg); font: 14px "Pretendard", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif; }
-  main { max-width: 720px; margin: 32px auto; padding: 0 24px; }
-  h1 { font-size: 24px; margin: 0 0 4px; }
-  .note { color: var(--fg-3); font-size: 12px; margin-bottom: 24px; }
-  h2 { font-size: 15px; margin: 24px 0 8px; color: var(--fg-2); }
-  .card { background: var(--card); border: 1px solid var(--card-line); border-radius: 8px; }
-  .item { display: flex; align-items: center; gap: 16px; padding: 14px 18px; border-top: 1px solid var(--line-soft); }
-  .item:first-child { border-top: 0; }
-  .item label { flex: 1; }
-  .item small { display: block; color: var(--fg-3); font-size: 12px; margin-top: 2px; }
-  input, select { font: inherit; color: var(--fg); background: var(--input); border: 1px solid var(--line); border-radius: 4px; height: 32px; padding: 0 8px; }
-  input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--primary); }
-  a { color: var(--primary); }
-</style>
+<link rel="stylesheet" href="../ui/badges.css">
+<link rel="stylesheet" href="options.css">
 </head>
 <body>
+<nav>
+  <div class="logo" id="logo">FDH 설정</div>
+  <a href="#general" class="on">일반</a>
+  <a href="#download">다운로드</a>
+  <a href="#notify">알림</a>
+  <a href="#keys">단축키</a>
+  <a href="#naming">스마트 네이밍</a>
+  <a href="#files">파일목록</a>
+  <a href="#about">정보</a>
+</nav>
 <main>
-  <h1>설정</h1>
-  <div class="note">임시 설정 화면. 시안(설정 화면)의 전체 구성은 다음 단계에서 적용함 · <a href="../pages/log.html">로그</a> · <a href="../pages/files.html">파일목록</a></div>
+  <h1>일반</h1>
+  <p class="desc">변경 사항은 바로 저장됨.</p>
 
-  <h2>화면</h2>
-  <div class="card">
-    <div class="item"><label for="theme">테마</label>
-      <select id="theme"><option value="system">시스템</option><option value="light">라이트</option><option value="dark">다크</option></select></div>
-  </div>
+  <section id="general">
+    <h2>화면</h2>
+    <div class="card">
+      <div class="item">
+        <div class="t"><b>테마</b><small>시스템을 선택하면 브라우저·OS 설정을 따름. 패널 헤더의 버튼으로도 라이트↔다크 전환 가능.</small></div>
+        <div class="seg" data-key="theme">
+          <button value="system">시스템</button><button value="light">라이트</button><button value="dark">다크</button>
+        </div>
+      </div>
+      <div class="item col">
+        <div class="t"><b>패널 형태</b><small>툴바 아이콘을 눌렀을 때 FDH가 열리는 방식.</small></div>
+        <div class="forms" data-key="panel_mode">
+          <label><input type="radio" name="panel_mode" value="popup"><i class="pv popup"></i><b>박스형</b><small>툴바 아래 팝업 (기본)</small></label>
+          <label><input type="radio" name="panel_mode" value="window"><i class="pv window"></i><b>윈도우형</b><small>독립 창, 위치·크기 기억</small></label>
+          <label><input type="radio" name="panel_mode" value="sidebar"><i class="pv sidebar"></i><b>사이드바</b><small>브라우저 오른쪽 고정</small></label>
+          <label><input type="radio" name="panel_mode" value="floating"><i class="pv floating"></i><b>플로팅</b><small>페이지 위에 떠 있음, 끌어 옮김</small></label>
+        </div>
+        <small class="foot">전체 탭 관리 화면은 패널 형태와 별개의 페이지. 상단 탭 "전체 탭" 또는 단축키로 열림. <em class="todo">박스형 외 형태는 다음 단계에서 동작함</em></small>
+      </div>
+    </div>
+  </section>
 
-  <h2>다운로드</h2>
-  <div class="card">
-    <div class="item"><label for="max_concurrent_downloads">동시 실행<small>한 번에 받는 작업 수(1–10)</small></label><input id="max_concurrent_downloads" type="number" min="1" max="10" style="width:72px"></div>
-    <div class="item"><label for="preferred_quality">기본 화질<small>이 값 이하에서 가장 높은 화질을 고름</small></label>
-      <select id="preferred_quality"><option>2160</option><option>1440</option><option>1080</option><option>720</option><option>480</option><option>360</option></select></div>
-    <div class="item"><label for="download_directory">하위 폴더<small>다운로드 폴더 안의 경로. 비우면 바로 저장</small></label><input id="download_directory" type="text" placeholder="예: FDH" style="width:220px"></div>
-  </div>
+  <section id="download">
+    <h2>다운로드</h2>
+    <div class="card">
+      <div class="item"><div class="t"><b>동시 받기 수</b><small>한 번에 받는 작업 수. 나머지는 대기열에서 순서를 기다림.</small></div>
+        <select data-key="max_concurrent_downloads" data-num>
+          <option value="1">1개</option><option value="2">2개</option><option value="3">3개</option><option value="4">4개</option><option value="5">5개</option>
+          <option value="6">6개</option><option value="8">8개</option><option value="10">10개</option>
+        </select></div>
+      <div class="item"><div class="t"><b>기본 화질</b><small>여러 화질이 있으면 이 값에 가장 가까운 것을 고름.</small></div>
+        <select data-key="preferred_quality" data-num>
+          <option value="2160">2160p</option><option value="1440">1440p</option><option value="1080">1080p</option><option value="720">720p</option><option value="480">480p</option><option value="360">360p</option>
+        </select></div>
+      <div class="item"><div class="t"><b>저장 형식</b><small>MP4·MKV·MOV는 다시 인코딩하지 않고 컨테이너만 바꿈. 바꿀 수 없으면 원본 형식으로 저장. <em class="todo">변환은 다음 단계(libav.js)에서 동작함</em></small></div>
+        <select data-key="save_format"><option value="mp4">MP4</option><option value="mkv">MKV</option><option value="mov">MOV</option><option value="original">원본 유지</option></select></div>
+      <div class="item"><div class="t"><b>저장 폴더</b><small>다운로드 폴더 아래 하위 폴더. 비우면 다운로드 폴더에 바로 저장.</small></div>
+        <input type="text" data-key="download_directory" placeholder="예: FDH"></div>
+      <div class="item"><div class="t"><b>중복 영상 받지 않기</b><small>파일목록에 영상코드를 포함한 코드가 있으면 카드를 빨간 배경으로 표시하고 받기를 막음.</small></div>
+        <label class="sw"><input type="checkbox" data-key="block_dup"><i></i></label></div>
+      <div class="item"><div class="t"><b>마치면 파일목록에 추가</b><small>완료한 파일의 영상코드를 파일목록에 자동 등록.</small></div>
+        <label class="sw"><input type="checkbox" data-key="auto_add_files"><i></i></label></div>
+    </div>
+  </section>
 
-  <h2>알림</h2>
-  <div class="card">
-    <div class="item"><label for="notify_complete">받기 완료 알림</label><input id="notify_complete" type="checkbox"></div>
-    <div class="item"><label for="notify_error">받기 실패 알림</label><input id="notify_error" type="checkbox"></div>
-    <div class="item"><label for="notify_dup">중복 영상 감지 알림<small>파일목록에 있는 영상을 감지하면 알림</small></label><input id="notify_dup" type="checkbox"></div>
-  </div>
+  <section id="notify">
+    <h2>알림</h2>
+    <p class="desc">패널 상태가 바뀔 때 어디에 알릴지 정함. 툴바 아이콘은 위에 있는 상태가 먼저 보임.</p>
+    <div class="card">
+      <table>
+        <thead><tr><th>상태</th><th>언제</th><th>툴바 아이콘</th><th>데스크톱 알림</th></tr></thead>
+        <tbody id="notifyRows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="keys">
+    <h2>단축키</h2>
+    <p class="desc">키 조합은 Chrome 단축키 설정에서 바꿈. 다른 확장과 겹치면 Chrome이 하나만 적용함.</p>
+    <div class="card">
+      <div id="keyRows"></div>
+      <div class="item"><div class="t"><small>chrome://extensions/shortcuts</small></div><button id="openShortcuts" class="btn">단축키 바꾸기</button></div>
+    </div>
+  </section>
+
+  <section id="naming">
+    <h2>스마트 네이밍</h2>
+    <p class="desc">사이트별 규칙으로 파일명을 자동으로 만듦. 패널에서 파일명을 고치면 그 값이 우선함.</p>
+    <div class="card"><div class="item"><div class="t"><small class="todo">다음 단계에서 구현함(기본 템플릿, 최대 길이, 사이트 규칙, TOML 가져오기·내보내기). 지금은 탭 제목을 파일명으로 씀.</small></div></div></div>
+  </section>
+
+  <section id="files">
+    <h2>파일목록</h2>
+    <p class="desc">이미 가진 영상의 목록. 받기 전에 영상코드로 대조함.</p>
+    <div class="card">
+      <div class="item"><div class="t"><b>등록된 항목</b><small id="filesWhen"></small></div><b id="filesCount" class="count"></b><a class="btn" href="../pages/files.html">파일목록 열기</a></div>
+      <div class="item"><div class="t"><b>가져오기·내보내기</b><small>txt·csv·tsv·json·xml을 읽어 기존 목록에 합침. 내보내기는 list.txt 형식.</small></div><a class="btn" href="../pages/files.html">가져오기</a><a class="btn" href="../pages/files.html">내보내기</a></div>
+      <div class="item col"><div class="t"><b>영상코드 판정</b><small>파일명 첫 글자부터 첫 공백 전까지를 영상코드로 봄. 예) FC2-PPV-4845263 기간 한정 공개 → FC2-PPV-4845263</small></div>
+        <div class="rule"><span class="badge dup">중복</span>목록 코드가 영상코드를 포함함(ABC-123 → ABC-12345도 중복) — 받기 막음</div>
+        <div class="rule"><span class="badge none">새 영상</span>목록에 없음 — 받기 가능</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="about">
+    <h2>정보</h2>
+    <div class="card">
+      <div class="item"><div class="t"><b>FDH (File Download Helper)</b><small id="version"></small></div><button class="btn" disabled title="다음 단계에서 추가함">오픈소스 고지</button></div>
+      <div class="item"><div class="t"><b>로그·기록 지우기</b><small>작업 기록과 남은 임시 파일을 지움. 파일목록과 설정은 그대로 둠.</small></div><button id="clearHistory" class="btn danger">기록 지우기</button></div>
+      <div class="item"><div class="t"><b>설정 초기화</b><small>모든 설정을 처음 값으로 되돌림.</small></div><button id="reset" class="btn danger">초기화</button></div>
+    </div>
+  </section>
 </main>
 <script type="module" src="options.js"></script>
 </body>

@@ -132,6 +132,7 @@ async function main() {
   // 재다운로드 시 파일목록 기준 차단 확인
   const again = await msg({ type: "dupcheck", filename: "TEST-001 테스트 영상" });
   console.log("완료 후 재요청 판정:", again.dup?.label ?? "없음");
+  await sleep(500);
   console.log("배지(완료 후, 감지 2건 남음):", JSON.stringify(await badge()));
   await msg({ type: "panel:opened" });
   await sleep(500);
@@ -152,8 +153,32 @@ async function main() {
       const { data } = await pp.call("Page.captureScreenshot", { format: "png" });
       fs.writeFileSync(path.join(process.env.SHOT, `panel-${theme}.png`), Buffer.from(data, "base64"));
     }
-    console.log("패널 화면:", process.env.SHOT);
+    // 헤더 설정 버튼으로 설정 화면이 열리는지 확인함
+    await pp.evaluate(`document.getElementById("openSettings").click()`);
+    await sleep(1000);
+    console.log("설정 버튼:", (await targets()).some((t) => t.url.includes("src/options/options.html")) ? "열림" : "안 열림(실패)");
     pp.close();
+
+    const { targetId: oid } = await browser.call("Target.createTarget", { url: `chrome-extension://${extId}/src/options/options.html` });
+    await sleep(1500);
+    const op = cdp((await targets()).find((t) => t.id === oid).webSocketDebuggerUrl);
+    await op.call("Emulation.setDeviceMetricsOverride", { width: 1100, height: 900, deviceScaleFactor: 1, mobile: false });
+    await op.evaluate(`document.documentElement.dataset.theme = "dark"`);
+    await sleep(400);
+    const oh = await op.evaluate("document.documentElement.scrollHeight");
+    await op.call("Emulation.setDeviceMetricsOverride", { width: 1100, height: oh, deviceScaleFactor: 1, mobile: false });
+    const { data: od } = await op.call("Page.captureScreenshot", { format: "png" });
+    fs.writeFileSync(path.join(process.env.SHOT, "options-dark.png"), Buffer.from(od, "base64"));
+
+    // 설정 화면 조작이 저장되는지 확인함
+    await op.evaluate(`document.querySelector('[data-key=theme] button[value=light]').click();
+      document.querySelector('input[data-key=notify_found]').click();
+      const q = document.querySelector('select[data-key=preferred_quality]'); q.value = "720"; q.dispatchEvent(new Event("change"));`);
+    await sleep(500);
+    const st = await msg({ type: "settings:get" });
+    console.log("설정 저장:", `theme=${st.theme} notify_found=${st.notify_found} preferred_quality=${st.preferred_quality}`);
+    op.close();
+    console.log("패널 화면:", process.env.SHOT);
   }
   // 파일 삭제: 직접 파일 작업의 저장 파일을 지우고 패널 목록에서 빠지는지 확인함
   const dj = jobs.find((j) => j.kind === "direct" && j.status === "completed");

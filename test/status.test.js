@@ -29,3 +29,9 @@ test("검색 종료는 회색 아이콘, 배지 없음", () => {
   assert.equal(s.grey, true);
   assert.equal(s.text, "");
 });
+
+test("설정에서 끈 상태는 건너뜀", () => {
+  const s = { unseenError: true, jobs: [job("downloading")] };
+  assert.equal(badgeState({ ...s, off: new Set(["error"]) }).state, "downloading");
+  assert.equal(badgeState({ off: new Set(["none"]) }).state, "idle");
+});

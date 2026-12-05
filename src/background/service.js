@@ -6,16 +6,33 @@ import { extractCode, normCode, normName, codeMatches, classify, LABELS } from "
 import { withExt, joinDir, extFromUrl, sanitize } from "../lib/filename.js";
 import * as db from "../lib/db.js";
 import { badgeState } from "../lib/status.js";
-import { iconImageData, iconDataUrl, ICON_BLUE, ICON_GREY } from "../lib/icon.js";
+import { toolbarIcons, NOTIFY_ICON } from "../lib/icon.js";
 
 const DEFAULT_SETTINGS = {
   max_concurrent_downloads: 6,
   preferred_quality: 1080,
   download_directory: "",
+  save_format: "mp4",
+  block_dup: true,
+  auto_add_files: true,
+  panel_mode: "popup",
+  theme: "system",
+
+  // 상태별 표시 위치(설정 > 알림). badge_*: 툴바 아이콘, notify_*: 데스크톱 알림
+  badge_scanning: true,
+  badge_found: true,
+  badge_downloading: true,
+  badge_none: true,
+  badge_completed: true,
+  badge_error: true,
+  badge_dup: true,
+  notify_scanning: false,
+  notify_found: false,
+  notify_downloading: false,
+  notify_none: false,
   notify_complete: true,
   notify_error: true,
   notify_dup: false,
-  theme: "system",
 };
 const FINAL = new Set(["completed", "failed", "incomplete", "cancelled", "interrupted", "blocked"]);
 const KEEP_HEADERS = ["referer", "origin", "cookie", "authorization"];
@@ -24,6 +41,18 @@ const KEEP_HEADERS = ["referer", "origin", "cookie", "authorization"];
 async function settings() {
   const { settings: s } = await chrome.storage.local.get("settings");
   return { ...DEFAULT_SETTINGS, ...(s || {}) };
+}
+
+// 읽고 고쳐 쓰는 사이에 다른 변경이 끼면 앞 변경이 사라지므로 차례대로 저장함
+let settingsLock = Promise.resolve();
+function saveSettings(patch) {
+  const run = settingsLock.then(async () => {
+    const s = { ...(await settings()), ...patch };
+    await chrome.storage.local.set({ settings: s });
+    return s;
+  });
+  settingsLock = run.catch(() => {});
+  return run;
 }
 
 // ---------- 로그 ----------
@@ -91,7 +120,7 @@ async function setFlags(patch) {
 }
 
 let icons = null;
-const iconSet = () => (icons ??= { normal: iconImageData(ICON_BLUE), grey: iconImageData(ICON_GREY) });
+const iconSet = () => (icons ??= toolbarIcons());
 
 let badgeTimer = null;
 function refreshBadges() {
@@ -100,11 +129,13 @@ function refreshBadges() {
 }
 
 async function applyBadges() {
-  const [tabs, jobs, f] = await Promise.all([chrome.tabs.query({}), db.all("jobs"), flags()]);
+  const [tabs, jobs, f, s] = await Promise.all([chrome.tabs.query({}), db.all("jobs"), flags(), settings()]);
+  const off = new Set(Object.keys(s).filter((k) => k.startsWith("badge_") && s[k] === false).map((k) => k.slice(6)));
+  const set = await iconSet();
   for (const t of tabs) {
     const b = badgeState({
       jobs, detected: await getTabList(t.id), scanning: scanning.has(t.id),
-      unseenError: f.error, unseenComplete: f.complete,
+      unseenError: f.error, unseenComplete: f.complete, off,
     });
     const tabId = t.id;
     try {
@@ -113,7 +144,7 @@ async function applyBadges() {
         await chrome.action.setBadgeBackgroundColor({ tabId, color: b.color });
         await chrome.action.setBadgeTextColor?.({ tabId, color: b.textColor });
       }
-      await chrome.action.setIcon({ tabId, imageData: b.grey ? iconSet().grey : iconSet().normal });
+      await chrome.action.setIcon({ tabId, imageData: b.grey ? set.grey : set.normal });
     } catch {}
   }
 }
@@ -129,11 +160,16 @@ chrome.webNavigation.onCommitted.addListener((d) => {
   scanning.set(d.tabId, null);
   for (const k of dupNotified) if (k.startsWith(`${d.tabId}:`)) dupNotified.delete(k);
   withTab(d.tabId, () => []);
+  notifyState("scanning", d.tabId).catch(() => {});
 });
 chrome.webNavigation.onCompleted.addListener((d) => {
   if (d.frameId !== 0) return;
   clearTimeout(scanning.get(d.tabId));
-  scanning.set(d.tabId, setTimeout(() => { scanning.delete(d.tabId); refreshBadges(); }, SCAN_GRACE_MS));
+  scanning.set(d.tabId, setTimeout(async () => {
+    scanning.delete(d.tabId);
+    refreshBadges();
+    if (!(await getTabList(d.tabId)).length) notifyState("none", d.tabId).catch(() => {});
+  }, SCAN_GRACE_MS));
 });
 chrome.tabs.onRemoved.addListener((tabId) => {
   clearTimeout(scanning.get(tabId));
@@ -170,6 +206,8 @@ async function onDetected(kind, d, headers) {
   // 감지 시점에 파일목록과 대조함. 이름은 받기 전 기본값(탭 제목)으로 판정함
   base.dup = await dupCheck(base.page_title || "");
   if (base.dup) notifyDup(d.tabId, base.dup).catch(() => {});
+  else notifyState("found", d.tabId).catch(() => {});
+  queueThumbs(d.tabId);
 
   if (kind === "direct") {
     const ct = header(d.responseHeaders, "content-type").split(";")[0];
@@ -212,6 +250,82 @@ async function onDetected(kind, d, headers) {
       variants: [{ url: d.url, width: 0, height: 0, bandwidth: 0, codecs: "", duration: media?.duration ?? 0, live: media?.live ?? false }],
     }];
   });
+}
+
+// ---------- 섬네일 ----------
+// 페이지의 video poster(받는 영상과 같은 video 우선), 없으면 og:image를 작게 줄여 data URL로 둠
+// 감지할 때마다 바로 하지 않고 탭별로 잠시 모아 한 번에 처리함
+const thumbTimers = new Map();
+const thumbCache = new Map();
+const THUMB_W = 224;
+const THUMB_H = 144;
+
+function queueThumbs(tabId) {
+  clearTimeout(thumbTimers.get(tabId));
+  thumbTimers.set(tabId, setTimeout(() => {
+    thumbTimers.delete(tabId);
+    attachThumbs(tabId).catch((e) => console.warn("thumb", e));
+  }, 1000));
+}
+
+async function attachThumbs(tabId) {
+  const todo = (await getTabList(tabId)).filter((e) => !e.thumb_tried);
+  if (!todo.length) return;
+  let page = null;
+  try {
+    const [r] = await chrome.scripting.executeScript({
+      target: { tabId },
+      func: () => ({
+        og: document.querySelector('meta[property="og:image"], meta[name="twitter:image"]')?.content || "",
+        videos: [...document.querySelectorAll("video")].map((v) => ({
+          src: v.currentSrc || v.src || "", poster: v.poster || "", duration: Number.isFinite(v.duration) ? v.duration : 0,
+        })),
+      }),
+    });
+    page = r?.result;
+  } catch {}
+
+  const found = new Map();
+  for (const e of todo) {
+    const v = page?.videos.find((x) => x.src && (x.src === e.url || e.variants?.some((y) => y.url === x.src)))
+      ?? (page?.videos.length === 1 ? page.videos[0] : null);
+    const src = v?.poster || page?.videos.find((x) => x.poster)?.poster || page?.og || "";
+    const poster = src ? await toThumb(src, e.headers) : null;
+    found.set(e.id, { poster, duration: e.kind === "direct" ? v?.duration || 0 : 0 });
+  }
+  await withTab(tabId, (list) => list.map((e) => {
+    const f = found.get(e.id);
+    if (!f) return e;
+    return { ...e, thumb_tried: true, poster: f.poster ?? e.poster ?? null, duration: e.duration || f.duration || 0 };
+  }));
+}
+
+async function toThumb(url, headers) {
+  if (url.startsWith("data:image/")) return url.length < 200_000 ? url : null;
+  if (thumbCache.has(url)) return thumbCache.get(url);
+  let out = null;
+  const rule = await addHeaderRule([hostOf(url)], headers || {});
+  try {
+    const res = await fetch(url, { credentials: "include" });
+    const blob = res.ok ? await res.blob() : null;
+    if (blob && blob.type.startsWith("image/") && blob.size < 5 * 1024 * 1024) {
+      const bmp = await createImageBitmap(blob);
+
+      // 카드 섬네일 비율(112:72)로 가운데를 잘라 줄임
+      const scale = Math.max(THUMB_W / bmp.width, THUMB_H / bmp.height);
+      const w = bmp.width * scale;
+      const h = bmp.height * scale;
+      const c = new OffscreenCanvas(THUMB_W, THUMB_H);
+      c.getContext("2d").drawImage(bmp, (THUMB_W - w) / 2, (THUMB_H - h) / 2, w, h);
+      const jpg = new Uint8Array(await (await c.convertToBlob({ type: "image/jpeg", quality: 0.8 })).arrayBuffer());
+      let bin = "";
+      for (const b of jpg) bin += String.fromCharCode(b);
+      out = `data:image/jpeg;base64,${btoa(bin)}`;
+    }
+  } catch {} finally { await removeRule(rule); }
+  thumbCache.set(url, out);
+  if (thumbCache.size > 100) thumbCache.delete(thumbCache.keys().next().value);
+  return out;
 }
 
 // ---------- DNR 헤더 재현 (VDH 동작 분석 참고: 금지 헤더는 세션 규칙으로 주입) ----------
@@ -335,15 +449,18 @@ async function enqueue({ tabId, entryId, variantUrl, filename, force }) {
     codecs: variant?.codecs ?? "",
     headers: e.headers,
     size: e.size ?? 0,
+    poster: e.poster ?? null,
+    duration_total_s: e.duration ?? variant?.duration ?? 0,
     tab_id: tabId,
     incognito: e.incognito,
     created: Date.now(),
     updated: Date.now(),
   };
 
-  // force: 사용자가 중복을 알고 "그래도 받기"를 고른 경우
+  // force: 사용자가 중복을 알고 "그래도 받기"를 고른 경우. block_dup을 끄면 파일목록 중복은 막지 않음
   const dup = await dupCheck(job.filename);
-  if (dup && !(force && dup.kind === "dup")) {
+  const allow = dup?.kind === "dup" && (force || !(await settings()).block_dup);
+  if (dup && !allow) {
     await log("blocked", { ...job, status: "blocked" }, { reason: `${dup.label} ${dup.match}` });
     return { blocked: dup };
   }
@@ -387,6 +504,7 @@ async function updateJob(id, patch) {
 async function startJob(job) {
   job = await updateJob(job.id, { status: "downloading", started: Date.now() });
   await log(job.resumed ? "resumed" : "started", job);
+  notifyState("downloading", job.tab_id, job.filename).catch(() => {});
   progress.set(job.id, { status: "downloading", percent: 0 });
 
   if (job.kind === "direct") return startDirect(job);
@@ -498,10 +616,11 @@ async function endJob(id, status, patch = {}) {
   notifyEnd(job).catch((e) => console.warn("notify", e));
 
   if (status === "completed") {
-    // 완료 파일을 파일목록에 자동 추가
-    const fname = job.saved_name || job.filename;
-    const base = fname.split(/[\\/]/).pop();
-    await db.put("files", { key: db.fileKey(job.video_code, base), code: job.video_code, filename: base, source: "download", added: Date.now() });
+    // 완료 파일을 파일목록에 자동 추가(설정 > 다운로드 > 마치면 파일목록에 추가)
+    if ((await settings()).auto_add_files) {
+      const base = (job.saved_name || job.filename).split(/[\\/]/).pop();
+      await db.put("files", { key: db.fileKey(job.video_code, base), code: job.video_code, filename: base, source: "download", added: Date.now() });
+    }
     if (job.kind === "hls") await toOffscreen({ type: "cleanup", id }).catch(() => {});
   }
   pump();
@@ -547,8 +666,6 @@ async function directProgress(job) {
 
 // ---------- 데스크톱 알림 ----------
 const LOG_URL = "src/pages/log.html";
-let notifyIcon = null;
-const icon128 = async () => (notifyIcon ??= await iconDataUrl(128));
 const fileOf = (j) => String(j.saved_name || j.filename || "").split(/[\\/]/).pop();
 const mb = (n) => (n ? ` · ${n >= 1024 ** 3 ? (n / 1024 ** 3).toFixed(2) + " GB" : (n / 1024 ** 2).toFixed(1) + " MB"}` : "");
 
@@ -556,25 +673,42 @@ async function notifyEnd(job) {
   const s = await settings();
   if (job.status === "completed" && s.notify_complete) {
     await chrome.notifications.create(`fdh:done:${job.id}`, {
-      type: "basic", iconUrl: await icon128(), title: "받기 완료", message: fileOf(job) + mb(job.bytes),
+      type: "basic", iconUrl: chrome.runtime.getURL(NOTIFY_ICON), title: "받기 완료", message: fileOf(job) + mb(job.bytes),
       buttons: [{ title: "폴더 열기" }, { title: "닫기" }],
     });
   } else if (["failed", "incomplete", "interrupted"].includes(job.status) && s.notify_error) {
     await chrome.notifications.create(`fdh:fail:${job.id}`, {
-      type: "basic", iconUrl: await icon128(), title: "받기 실패", message: `${fileOf(job)} · ${job.error || job.reason || job.status}`,
+      type: "basic", iconUrl: chrome.runtime.getURL(NOTIFY_ICON), title: "받기 실패", message: `${fileOf(job)} · ${job.error || job.reason || job.status}`,
       buttons: [{ title: "다시 시도" }, { title: "로그 보기" }],
     });
   }
 }
 
-// 같은 탭·같은 코드는 한 번만 알림. 페이지를 옮기면 다시 알림
+// 같은 탭에서 같은 알림은 한 번만 보냄. 페이지를 옮기면 다시 알림
 const dupNotified = new Set();
 async function notifyDup(tabId, dup) {
   const key = `${tabId}:${dup.code}`;
   if (dupNotified.has(key) || !(await settings()).notify_dup) return;
   dupNotified.add(key);
   await chrome.notifications.create(`fdh:dup:${key}`, {
-    type: "basic", iconUrl: await icon128(), title: "이미 받은 영상", message: `${dup.code} · 파일목록에 ${dup.match} 있음`,
+    type: "basic", iconUrl: chrome.runtime.getURL(NOTIFY_ICON), title: "이미 받은 영상", message: `${dup.code} · 파일목록에 ${dup.match} 있음`,
+  });
+}
+
+// 검색 중·검색 완료·검색 종료·다운 알림(기본 끔)
+const STATE_TEXT = {
+  scanning: ["영상 찾는 중", "페이지에서 영상을 찾는 중"],
+  found: ["영상 찾음", "받을 수 있는 영상이 있음"],
+  none: ["영상 없음", "이 페이지에서 영상을 찾지 못함"],
+  downloading: ["받기 시작", ""],
+};
+async function notifyState(state, tabId, detail = "") {
+  const key = `${tabId}:@${state}`;
+  if (dupNotified.has(key) || !(await settings())[`notify_${state}`]) return;
+  if (state !== "downloading") dupNotified.add(key);
+  const [title, msg] = STATE_TEXT[state];
+  await chrome.notifications.create(`fdh:${state}:${tabId}:${Date.now()}`, {
+    type: "basic", iconUrl: chrome.runtime.getURL(NOTIFY_ICON), title, message: detail || msg,
   });
 }
 
@@ -588,6 +722,19 @@ chrome.notifications.onButtonClicked.addListener(async (nid, i) => {
     if (i === 0) await resumeJobs([id]);
     else chrome.tabs.create({ url: chrome.runtime.getURL(LOG_URL) });
   }
+});
+
+// ---------- 단축키 ----------
+// 받기: 이 탭의 첫 감지 항목을 기본 이름(탭 제목)·기본 화질로 받음. 중복이면 받지 않음
+chrome.commands.onCommand.addListener(async (cmd, tab) => {
+  await ready;
+  if (cmd === "open-log") { chrome.tabs.create({ url: chrome.runtime.getURL(LOG_URL) }); return; }
+  if (cmd !== "download" || !tab?.id) return;
+  const s = await settings();
+  const [e] = await getTabList(tab.id);
+  if (!e) return;
+  const v = e.variants?.length ? pickVariant(e.variants, s.preferred_quality) : null;
+  await enqueue({ tabId: tab.id, entryId: e.id, variantUrl: v?.url, filename: tab.title || e.page_title || "video" });
 });
 
 // ---------- 작업 제어 ----------
@@ -679,6 +826,23 @@ async function showJobFile(id) {
   if (job?.download_id) chrome.downloads.show(job.download_id);
 }
 
+// 로그·끝난 작업과 임시 파일을 지움. 받는 중·대기·일시정지 작업, 파일목록, 설정은 남김
+async function clearHistory() {
+  const keep = new Set(["queued", "downloading", "finalizing", "paused"]);
+  const jobs = await db.all("jobs");
+  let n = 0;
+  for (const j of jobs) {
+    if (keep.has(j.status)) continue;
+    await db.delByIndex("segments", "job_id", j.id);
+    if (j.kind === "hls") await toOffscreen({ type: "cleanup", id: j.id }).catch(() => {});
+    await db.del("jobs", j.id);
+    n++;
+  }
+  await db.clear("log");
+  refreshBadges();
+  return { removed: n };
+}
+
 // ---------- 시작 시 복구 ----------
 async function recover() {
   const ctx = await chrome.runtime.getContexts({ contextTypes: ["OFFSCREEN_DOCUMENT"] });
@@ -732,14 +896,19 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
       case "delete-file": return deleteJobFile(m.id);
       case "show": await showJobFile(m.id); return { ok: true };
       case "hide": await updateJob(m.id, { hidden: true }); return { ok: true };
+      case "history:clear": return clearHistory();
+      case "settings:reset":
+        await (settingsLock = settingsLock.then(() => chrome.storage.local.set({ settings: DEFAULT_SETTINGS })));
+        refreshBadges();
+        return DEFAULT_SETTINGS;
       case "panel:opened": await setFlags({ error: false, complete: false }); return { ok: true };
       case "resume": return resumeJobs(m.ids);
       case "restart": return restartJobs(m.ids, m.force);
       case "settings:get": return settings();
       case "settings:set": {
-        const s = { ...(await settings()), ...m.patch };
-        await chrome.storage.local.set({ settings: s });
+        const s = await saveSettings(m.patch);
         pump();
+        refreshBadges();
         return s;
       }
     }
