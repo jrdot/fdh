@@ -56,7 +56,7 @@
         <select data-key="preferred_quality" data-num>
           <option value="2160">2160p</option><option value="1440">1440p</option><option value="1080">1080p</option><option value="720">720p</option><option value="480">480p</option><option value="360">360p</option>
         </select></div>
-      <div class="item"><div class="t"><b>저장 형식</b><small>MP4·MKV·MOV는 다시 인코딩하지 않고 컨테이너만 바꿈. 바꿀 수 없으면 원본 형식으로 저장. <em class="todo">변환은 다음 단계(libav.js)에서 동작함</em></small></div>
+      <div class="item"><div class="t"><b>저장 형식</b><small>MP4·MKV·MOV는 다시 인코딩하지 않고 컨테이너만 바꿈. 바꿀 수 없으면 원본 형식으로 저장. 원본이 이미 MP4인 HLS(fMP4)는 MP4로 저장.</small></div>
         <select data-key="save_format"><option value="mp4">MP4</option><option value="mkv">MKV</option><option value="mov">MOV</option><option value="original">원본 유지</option></select></div>
       <div class="item"><div class="t"><b>저장 폴더</b><small>다운로드 폴더 아래 하위 폴더. 비우면 다운로드 폴더에 바로 저장.</small></div>
         <input type="text" data-key="download_directory" placeholder="예: FDH"></div>

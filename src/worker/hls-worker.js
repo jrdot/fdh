@@ -2,6 +2,7 @@
 // 경험값·흐름은 VDH 동작 분석 참고(병렬 4, 재시도, skip 35% 중단, 95% 미완료 판정). 구현은 새로 작성함
 import { parseMedia, ivFor } from "../lib/m3u8.js";
 import * as db from "../lib/db.js";
+import { remux, FORMATS } from "./remux.js";
 
 const PARALLEL = 4;
 const SEG_RETRIES = 4;
@@ -202,10 +203,43 @@ async function run(job) {
       }
       h.flush();
     } finally { h.close(); }
-    return finish(job, post, "end_of_file", { ...stats, ext, out: outName, out_bytes: at, error: skipped.size ? state.error : undefined });
+    const conv = playlist.fmp4 ? null : await convert(job, dir, outName, doneDuration, post, { fetched_bytes_count: fetchedBytes, output_duration_s: doneDuration });
+    if (conv?.out) return finish(job, post, "end_of_file", { ...stats, ext: conv.ext, out: conv.out, out_bytes: conv.bytes, error: skipped.size ? state.error : undefined });
+    return finish(job, post, "end_of_file", { ...stats, ext, out: outName, out_bytes: at, error: skipped.size ? state.error : undefined, convert_error: conv?.error });
   } catch (e) {
     return finish(job, post, signal.aborted ? "user_abort" : "other_failure", { ...stats, error: String(e?.message ?? e) });
   }
+}
+
+// 저장 형식이 MP4·MKV·MOV면 결합한 TS를 컨테이너만 바꿔 다시 씀. 실패하면 TS를 그대로 둠(설정 설명: 바꿀 수 없으면 원본 형식)
+async function convert(job, dir, tsName, duration, post, base) {
+  const fmt = job.save_format;
+  if (!FORMATS[fmt]) return null;
+  const outName = `out.${fmt}`;
+  const input = await (await dir.getFileHandle(tsName)).getFile();
+  const h = await (await dir.getFileHandle(outName, { create: true })).createSyncAccessHandle();
+  let size = 0;
+  try {
+    h.truncate(0);
+    let last = 0;
+    await remux(input, fmt, (pos, bytes) => {
+      h.write(bytes, { at: pos });
+      size = Math.max(size, pos + bytes.length);
+    }, (sec) => {
+      const now = Date.now();
+      if (now - last < PROGRESS_MS) return;
+      last = now;
+      post({ type: "progress", status: "finalizing", percent: 100, converting: fmt, convert_percent: duration ? Math.min(100, (sec / duration) * 100) : 0, ...base });
+    });
+    h.flush();
+  } catch (e) {
+    h.close();
+    await dir.removeEntry(outName).catch(() => {});
+    return { error: `${fmt.toUpperCase()} 변환 실패, TS로 저장함: ${e?.message ?? e}` };
+  }
+  h.close();
+  await dir.removeEntry(tsName).catch(() => {});
+  return { out: outName, ext: fmt, bytes: size };
 }
 
 function failReason(e) {

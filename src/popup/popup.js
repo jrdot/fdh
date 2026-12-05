@@ -160,7 +160,7 @@ function jobView(j) {
 
   if (LIVE.has(j.status)) {
     if (j.status === "queued") info = "대기 중";
-    else if (j.status === "finalizing") info = "마무리 중";
+    else if (j.status === "finalizing") info = p?.converting ? `${p.converting.toUpperCase()}로 변환 중 ${Math.round(p.convert_percent || 0)}%` : "마무리 중";
     else {
       const v = rate(j, got);
       const left = v && pct > 0 && pct < 100 ? ((got / pct) * (100 - pct)) / v : 0;

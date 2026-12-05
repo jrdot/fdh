@@ -22,7 +22,8 @@ chrome.runtime.onMessage.addListener((m, _sender, reply) => {
         const file = await (await (await jobDir(m.id)).getFileHandle(m.name)).getFile();
 
         // MIME이 없으면 Chrome이 확장자를 .txt로 바꾸므로 결과 컨테이너 타입을 지정함
-        const type = m.name.endsWith(".mp4") ? "video/mp4" : "video/mp2t";
+        const ext = m.name.split(".").pop();
+        const type = { mp4: "video/mp4", mkv: "video/x-matroska", mov: "video/quicktime" }[ext] || "video/mp2t";
         const url = URL.createObjectURL(new Blob([file], { type }));
         urls.set(m.id, url);
         return { url };

@@ -529,7 +529,7 @@ async function startJob(job) {
   }
   const rule = await addHeaderRule([...hosts].filter(Boolean), job.headers || {});
   job = await updateJob(job.id, { rule_id: rule });
-  await toOffscreen({ type: "start", job: { id: job.id, media_url: job.media_url } });
+  await toOffscreen({ type: "start", job: { id: job.id, media_url: job.media_url, save_format: (await settings()).save_format } });
 }
 
 async function startDirect(job) {
@@ -570,7 +570,7 @@ async function onWorker(m) {
   await removeRule(job.rule_id);
   const stats = {
     segments_total: m.segments_total, segments_done: m.segments_done, segments_skipped: m.segments_skipped,
-    bytes: m.bytes, duration_s: m.duration_s, duration_total_s: m.duration_total_s, error: m.error,
+    bytes: m.bytes, duration_s: m.duration_s, duration_total_s: m.duration_total_s, error: m.error || m.convert_error,
   };
 
   if (m.reason === "end_of_file") {

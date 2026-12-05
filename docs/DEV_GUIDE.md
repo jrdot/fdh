@@ -55,12 +55,17 @@ FDH(File Download Helper) 개발자와 에이전트가 따라야 할 기획·요
 
 | 경로 | 역할 |
 |---|---|
-| `manifest.json` | MV3 선언. 권한: tabs, webNavigation, webRequest, declarativeNetRequestWithHostAccess, downloads, offscreen, storage, unlimitedStorage, `<all_urls>` |
+| `manifest.json` | MV3 선언. 권한: tabs, webNavigation, webRequest, declarativeNetRequestWithHostAccess, downloads, offscreen, storage, unlimitedStorage, notifications, scripting, `<all_urls>`. CSP `wasm-unsafe-eval` |
 | `src/background/service.js` | 감지, 탭별 목록·배지, 큐·동시 실행, DNR 헤더 규칙, offscreen 관리, 저장, 로그 기록, 메시지 API |
 | `src/offscreen/` | offscreen 문서. HLS Worker 호스트, OPFS 결과 파일로 blob URL 생성·정리 |
-| `src/worker/hls-worker.js` | 세그먼트 병렬 수집, 재시도, AES-128 복호화, OPFS 기록, 결합 |
+| `src/worker/hls-worker.js` | 세그먼트 병렬 수집, 재시도, AES-128 복호화, OPFS 기록, 결합, 저장 형식 변환 호출 |
+| `src/worker/remux.js` | TS → MP4·MKV·MOV 리먹싱(libav.js) |
+| `src/vendor/libav/` | libav.js 사용자 정의 빌드(fdh-remux). 구성·다시 빌드는 폴더 README |
 | `src/lib/` | `m3u8.js` 파서, `videocode.js` 판정, `listimport.js` 가져오기, `filename.js`, `detect.js`, `db.js`(IndexedDB) |
 | `src/popup/` | 팝업 패널 |
+| `src/options/` | 설정 화면 |
+| `src/ui/` | 디자인 토큰, 테마, 아이콘, 뱃지 CSS |
+| `icons/` | 앱 아이콘 PNG(16/32/48 평면, 128/512 3D) |
 | `src/pages/` | 로그(`log.*`), 파일목록(`files.*`), 공용(`common.css`, `util.js`) |
 | `test/` | node:test 단위 테스트 |
 | `tools/` | `hls-test-server.js`(로컬 HLS 서버), `e2e.js`(Playwright Chromium CDP E2E) |
@@ -94,7 +99,11 @@ node tools/hls-test-server.js   # http://localhost:8787 (AES-128, 360/720 varian
 node tools/e2e.js               # Playwright Chromium 자동 E2E
 SHOT=<폴더> node tools/e2e.js   # 패널 다크·라이트 화면 PNG 저장
 PAUSE=1 node tools/e2e.js       # 일시정지·재개 검증(서버를 SEG_DELAY_MS=250으로 실행)
+REAL=1 node tools/e2e.js        # 실제 TS 변환 검증(서버를 REAL_TS=<H.264/AAC .ts>로 실행)
 ```
+
+- 실제 TS 예: `ffmpeg -f lavfi -i testsrc=size=640x360:rate=30 -f lavfi -i sine -t 12 -c:v libx264 -pix_fmt yuv420p -c:a aac -f mpegts sample.ts` (ffmpeg는 테스트 데이터 생성에만 씀)
+- libav.js 다시 빌드: [src/vendor/libav/README.md](../src/vendor/libav/README.md). WSL Ubuntu의 `~/emsdk`, `~/libav.js`에 빌드 환경이 있음
 
 - 설치: `chrome://extensions` → 개발자 모드 → 압축해제된 확장 로드 → 저장소 루트
 - 코드 수정 후 확장 카드의 새로고침(↻)
@@ -135,3 +144,8 @@ PAUSE=1 node tools/e2e.js       # 일시정지·재개 검증(서버를 SEG_DELA
 - `onDeterminingFilename` 대기 이름은 downloadId가 아닌 url 키로, `download()` 호출 전에 등록
 - `endJob`은 이미 끝난 상태면 무시(중복 호출)
 - CDP `Browser.setDownloadBehavior`는 확장의 파일명 지정을 무시 → E2E는 Preferences의 `download.default_directory` 사용
+- 공개 libav.js 빌드(default·webcodecs 등)에는 mpegts demuxer가 없음 → 사용자 정의 빌드 사용
+- libav.js 구성에 `avformat`·`avcodec` 조각이 없으면 JS 연결 함수(`ff_init_demuxer_file` 등)가 빠짐. AAC 디코더가 없으면 샘플레이트가 0이라 MP4 헤더 쓰기가 실패함(-28)
+- `ff_read_frame_multi`의 `unify: true` 결과는 배열이 아니라 `{0: [...]}`
+- WebAssembly는 manifest CSP에 `wasm-unsafe-eval`이 있어야 실행됨
+- Git Bash에서 `wsl ... bash /mnt/c/...` 실행 시 `MSYS_NO_PATHCONV=1` 필요(경로 변환됨)

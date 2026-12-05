@@ -129,6 +129,30 @@ async function main() {
   const log = await page.evaluate(`import("/src/lib/db.js").then(db => db.all("log"))`);
   console.log("로그 이벤트:", log.map((l) => `${l.event}:${l.video_code ?? ""}`).join(", "));
 
+  // 임의 바이트 TS는 MP4로 바꿀 수 없으므로 TS로 남고 이유가 기록돼야 함
+  const t1 = jobs.find((j) => j.filename === "TEST-001 테스트 영상");
+  console.log("변환 불가 시:", t1?.ext, t1?.error ?? "");
+
+  // REAL=1: 서버를 REAL_TS=<실제 TS>로 띄웠을 때 HLS를 받아 저장 형식(MP4)으로 바뀌는지 확인함
+  if (process.env.REAL) {
+    await browser.call("Target.createTarget", { url: "http://localhost:8787/real" });
+    await sleep(2500);
+    const rt = await ext.evaluate(`chrome.tabs.query({url: "http://localhost:8787/real"}).then(t => t[0].id)`);
+    const rd = await ext.evaluate(`chrome.storage.session.get("tab:${rt}").then(r => r["tab:${rt}"] || [])`);
+    const rh = rd.find((d) => d.kind === "hls");
+    if (!rh) throw new Error("실제 TS HLS 미감지");
+    const rj = await msg({ type: "enqueue", tabId: rt, entryId: rh.id, filename: "TEST-003 실제 영상" });
+    let j;
+    for (let n = 0; n < 60; n++) {
+      await sleep(500);
+      j = (await msg({ type: "jobs" })).jobs.find((x) => x.id === rj.job?.id);
+      if (j && !["queued", "downloading", "finalizing"].includes(j.status)) break;
+    }
+    const f = fs.readdirSync(DL).find((x) => x.startsWith("TEST-003"));
+    const head = f ? fs.readFileSync(path.join(DL, f)).subarray(4, 8).toString("latin1") : "";
+    console.log("실제 TS 변환:", j?.status, j?.ext, f, `box=${head}`, j?.error ?? "");
+  }
+
   // 재다운로드 시 파일목록 기준 차단 확인
   const again = await msg({ type: "dupcheck", filename: "TEST-001 테스트 영상" });
   console.log("완료 후 재요청 판정:", again.dup?.label ?? "없음");

@@ -4,6 +4,7 @@
 import http from "node:http";
 import crypto from "node:crypto";
 import zlib from "node:zlib";
+import fs from "node:fs";
 
 const PORT = Number(process.env.PORT || 8787);
 const SEGMENTS = 30;
@@ -75,6 +76,21 @@ const POSTER = (() => {
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", zlib.deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
 })();
 
+// REAL_TS=파일: 실제 H.264/AAC TS를 188바이트 패킷 경계로 잘라 /real/ 아래 HLS로 냄(형식 변환 검증용, 암호화 없음)
+const REAL = process.env.REAL_TS ? fs.readFileSync(process.env.REAL_TS) : null;
+const REAL_SEGS = (() => {
+  if (!REAL) return [];
+  const n = 6, per = Math.ceil(REAL.length / 188 / n) * 188;
+  return Array.from({ length: n }, (_, i) => REAL.subarray(i * per, (i + 1) * per)).filter((b) => b.length);
+})();
+const realMedia = () => [
+  "#EXTM3U", "#EXT-X-VERSION:3", "#EXT-X-TARGETDURATION:4", "#EXT-X-MEDIA-SEQUENCE:0",
+  ...REAL_SEGS.flatMap((_, i) => ["#EXTINF:2.0,", `seg${i}.ts`]),
+  "#EXT-X-ENDLIST", "",
+].join("\n");
+const realPage = `<!doctype html><meta charset="utf-8"><title>TEST-003 실제 영상</title>
+<script>fetch("/real/index.m3u8").then(r => r.text());</script>`;
+
 http.createServer((req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   const p = url.pathname;
@@ -104,6 +120,10 @@ http.createServer((req, res) => {
     const delay = Number(process.env.SEG_DELAY_MS) || 0;
     return void setTimeout(() => { res.writeHead(200, { "content-type": "video/mp2t" }); res.end(encrypt(i, SEQ)); }, delay);
   }
+  if (REAL && p === "/real") { res.writeHead(200, { "content-type": "text/html; charset=utf-8" }); return res.end(realPage); }
+  if (REAL && p === "/real/index.m3u8") { res.writeHead(200, { "content-type": "application/vnd.apple.mpegurl" }); return res.end(realMedia()); }
+  const rm = REAL && p.match(/^\/real\/seg(\d+)\.ts$/);
+  if (rm && REAL_SEGS[rm[1]]) { res.writeHead(200, { "content-type": "video/mp2t" }); return res.end(REAL_SEGS[rm[1]]); }
   if (p === "/poster.png") { res.writeHead(200, { "content-type": "image/png" }); return res.end(POSTER); }
   if (p === "/direct.mp4") {
     const body = Buffer.alloc(2 * 1024 * 1024, 7);
