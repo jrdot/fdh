@@ -29,11 +29,16 @@ export function normName(name) {
   return stripExt(name).replace(/[\s　 ]+/gu, " ").trim().toUpperCase();
 }
 
-// entry: 파일목록 항목 { code, filename? }. 반환: "dup" | "similar" | "registered" | null
-export function classify(filename, entry) {
-  if (!entry) return null;
-  if (!entry.filename) return "registered";
-  return normName(entry.filename) === normName(filename) ? "dup" : "similar";
+// 목록 코드가 영상코드를 포함하면 같은 영상으로 봄. 예) ABC-123은 ABC-123·ABC-12345와 겹치고 ABCD-123과는 안 겹침
+export function codeMatches(code, listCode) {
+  const c = normCode(code);
+  return !!c && normCode(listCode).includes(c);
 }
 
-export const LABELS = { dup: "[중복]", similar: "[유사]", registered: "[등록]" };
+// entry: 파일목록 항목 { code, filename? }. 반환: "dup" | null
+// 목록 코드가 영상코드를 포함하면 파일명과 관계없이 중복으로 판정함
+export function classify(filename, entry) {
+  return entry && codeMatches(extractCode(filename), entry.code) ? "dup" : null;
+}
+
+export const LABELS = { dup: "[중복]" };

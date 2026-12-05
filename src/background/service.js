@@ -2,7 +2,7 @@
 // 처리 흐름(webRequest 감지 → DNR 헤더 재현 → offscreen Worker → OPFS → downloads)은 VDH 동작 분석 참고
 import { classifyResponse, directSize, header } from "../lib/detect.js";
 import { isMaster, parseMaster, parseMedia, pickVariant } from "../lib/m3u8.js";
-import { extractCode, normCode, classify, LABELS } from "../lib/videocode.js";
+import { extractCode, normCode, normName, codeMatches, classify, LABELS } from "../lib/videocode.js";
 import { withExt, joinDir, extFromUrl, sanitize } from "../lib/filename.js";
 import * as db from "../lib/db.js";
 
@@ -231,12 +231,15 @@ async function toOffscreen(msg) {
 async function dupCheck(filename, exceptJobId) {
   const code = normCode(extractCode(filename));
   if (!code) return null;
-  const entries = await db.byIndex("files", "code", code);
+  // 코드 포함 판정이라 인덱스 일치 조회 대신 전체를 훑음
+  const entries = (await db.all("files")).filter((e) => codeMatches(code, e.code));
   if (entries.length) {
-    // 가장 강한 판정을 고름: 중복 > 유사 > 등록
-    const kinds = entries.map((e) => classify(filename, e));
-    const k = kinds.includes("dup") ? "dup" : kinds.includes("similar") ? "similar" : "registered";
-    return { code, kind: k, label: LABELS[k], match: entries.find((e, i) => kinds[i] === k)?.filename ?? code };
+
+    // 보여 줄 항목 우선순위: 파일명 같음 > 코드 같음 > 코드 포함
+    const same = entries.find((e) => e.filename && normName(e.filename) === normName(filename));
+    const exact = entries.find((e) => e.code === code);
+    const hit = same ?? exact ?? entries[0];
+    return { code, kind: classify(filename, hit), label: LABELS.dup, match: hit.filename ?? hit.code };
   }
   const jobs = await db.all("jobs");
   const active = jobs.find((j) => j.id !== exceptJobId && j.video_code === code && !FINAL.has(j.status));
