@@ -80,6 +80,9 @@ async function main() {
   const hls = det.find((d) => d.kind === "hls");
   const direct = det.find((d) => d.kind === "direct");
   if (!hls) throw new Error("HLS 미감지");
+  const badge = () => ext.evaluate(`chrome.action.getBadgeText({ tabId: ${tabId} })`);
+  await sleep(500);
+  console.log("배지(감지 후):", JSON.stringify(await badge()));
 
 
   const v720 = hls.variants.find((v) => v.height === 720);
@@ -88,7 +91,26 @@ async function main() {
 
   const r1 = await msg({ type: "enqueue", tabId, entryId: hls.id, variantUrl: v720.url, filename: "TEST-001 테스트 영상" });
   if (!r1.job) throw new Error("HLS enqueue 실패 " + JSON.stringify(r1));
+
+  // PAUSE=1: HLS를 받는 도중 일시정지했다가 재개해 이어 받기와 결과 일치를 확인함(서버는 SEG_DELAY_MS로 늦춤)
+  if (process.env.PAUSE) {
+    await sleep(1500);
+    await msg({ type: "pause", id: r1.job.id });
+    let pj;
+    for (let n = 0; n < 20; n++) {
+      await sleep(300);
+      pj = (await msg({ type: "jobs" })).jobs.find((j) => j.id === r1.job.id);
+      if (pj.status === "paused") break;
+    }
+    console.log("일시정지:", pj.status, `seg ${pj.segments_done}/${pj.segments_total}`, `${Math.round(pj.paused_percent ?? 0)}%`);
+    await sleep(1000);
+    const again = (await msg({ type: "jobs" })).jobs.find((j) => j.id === r1.job.id);
+    console.log("일시정지 유지:", again.status);
+    console.log("재개:", JSON.stringify(await msg({ type: "resume", ids: [r1.job.id] })));
+  }
   if (direct) await msg({ type: "enqueue", tabId, entryId: direct.id, filename: "TEST-002 직접" });
+  await sleep(500);
+  console.log("배지(받는 중):", JSON.stringify(await badge()));
 
   let jobs = [];
   for (let n = 0; n < 120; n++) {
@@ -110,6 +132,37 @@ async function main() {
   // 재다운로드 시 파일목록 기준 차단 확인
   const again = await msg({ type: "dupcheck", filename: "TEST-001 테스트 영상" });
   console.log("완료 후 재요청 판정:", again.dup?.label ?? "없음");
+  console.log("배지(완료 후, 감지 2건 남음):", JSON.stringify(await badge()));
+  await msg({ type: "panel:opened" });
+  await sleep(500);
+  console.log("배지(패널 연 뒤):", JSON.stringify(await badge()));
+
+  // 패널 화면 저장: SHOT=폴더 경로를 주면 다크·라이트 PNG를 남김
+  if (process.env.SHOT) {
+    const { targetId } = await browser.call("Target.createTarget", { url: `chrome-extension://${extId}/src/popup/popup.html?tab=${tabId}` });
+    await sleep(1500);
+    const pt = (await targets()).find((t) => t.id === targetId);
+    const pp = cdp(pt.webSocketDebuggerUrl);
+    await pp.call("Emulation.setDeviceMetricsOverride", { width: 452, height: 900, deviceScaleFactor: 1, mobile: false });
+    for (const theme of ["dark", "light"]) {
+      await pp.evaluate(`document.documentElement.dataset.theme = "${theme}"; document.body.style.maxHeight = "none"`);
+      await sleep(400);
+      const h = await pp.evaluate("document.body.scrollHeight");
+      await pp.call("Emulation.setDeviceMetricsOverride", { width: 452, height: h, deviceScaleFactor: 1, mobile: false });
+      const { data } = await pp.call("Page.captureScreenshot", { format: "png" });
+      fs.writeFileSync(path.join(process.env.SHOT, `panel-${theme}.png`), Buffer.from(data, "base64"));
+    }
+    console.log("패널 화면:", process.env.SHOT);
+    pp.close();
+  }
+  // 파일 삭제: 직접 파일 작업의 저장 파일을 지우고 패널 목록에서 빠지는지 확인함
+  const dj = jobs.find((j) => j.kind === "direct" && j.status === "completed");
+  if (dj) {
+    await msg({ type: "delete-file", id: dj.id });
+    await sleep(500);
+    const after = (await msg({ type: "jobs" })).jobs.find((j) => j.id === dj.id);
+    console.log("파일 삭제:", fs.readdirSync(DL).includes("TEST-002 직접.mp4") ? "남음(실패)" : "지워짐", "hidden=" + after.hidden);
+  }
   page.close(); ext.close(); browser.close();
 }
 

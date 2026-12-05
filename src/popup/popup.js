@@ -1,119 +1,268 @@
 import { fmtBytes, fmtDur } from "../pages/util.js";
+import { icon } from "../ui/icons.js";
+import { applyTheme, toggleTheme, currentTheme } from "../ui/theme.js";
 
 const $ = (id) => document.getElementById(id);
 const send = (m) => chrome.runtime.sendMessage(m);
-const STATUS_KO = { queued: "대기", downloading: "받는 중", finalizing: "마무리", completed: "완료", failed: "실패", incomplete: "미완료", cancelled: "취소", interrupted: "중단" };
+const LIVE = new Set(["queued", "downloading", "finalizing"]);
+const FAIL = new Set(["failed", "incomplete", "interrupted", "cancelled"]);
 
 let tab = null;
 let preferred = 1080;
 
 function el(tag, props = {}, ...kids) {
   const e = Object.assign(document.createElement(tag), props);
-  for (const k of kids) if (k != null) e.append(k);
+  for (const k of kids) if (k != null && k !== false) e.append(k);
   return e;
 }
 
-function variantLabel(v) {
-  const parts = [];
-  if (v.height) parts.push(`${v.height}p`);
-  if (v.bandwidth) parts.push(`${(v.bandwidth / 1e6).toFixed(1)}Mbps`);
-  if (v.duration) parts.push(fmtDur(v.duration));
-  return parts.join(" · ") || "기본";
+function iconButton(name, cls, title, onclick, disabled = false) {
+  const b = el("button", { className: `ib ${cls}`, title, disabled }, icon(name, 18));
+  if (onclick) b.onclick = onclick;
+  return b;
 }
 
-// 이름 입력이 바뀔 때마다 파일목록과 대조해 중복 표시를 갱신함
-async function refreshDup(input, dupEl, btn) {
-  const { dup } = await send({ type: "dupcheck", filename: input.value });
-  dupEl.textContent = dup ? `${dup.label} 파일목록에 있음: ${dup.match}` : "";
-  btn.disabled = !!dup;
+function thumb(poster, dur) {
+  return el("div", { className: "thumb" },
+    poster && el("img", { src: poster, alt: "" }),
+    icon("play", 22),
+    dur ? el("span", { className: "dur", textContent: fmtDur(dur) }) : null);
 }
+
+const mbps = (bw) => (bw ? `${(bw / 1e6).toFixed(1)} Mbps` : "");
+const hostOf = (u) => { try { return new URL(u).hostname; } catch { return ""; } };
+
+// ---------- 영상 감지 ----------
+// 감지 상태 뱃지는 카드마다 이름으로 다시 판정한 중복 여부를 따름
+let detList = [];
+let detScanning = false;
 
 async function renderDetected() {
-  const { list, preferred_quality } = await send({ type: "detected", tabId: tab.id });
+  const { list, preferred_quality, scanning } = await send({ type: "detected", tabId: tab.id });
   preferred = preferred_quality;
+  detList = list ?? [];
+  detScanning = scanning;
   const box = $("detected");
   box.textContent = "";
-  if (!list?.length) { box.append(el("p", { className: "muted", textContent: "감지된 미디어 없음. 영상을 재생하면 나타남" })); return; }
-
-  for (const e of list) {
-    const name = el("input", { className: "name", value: tab.title || e.page_title || "video" });
-    const dupEl = el("div", { className: "dup" });
-    const btn = el("button", { textContent: "받기" });
-    let sel = null;
-    if (e.kind === "hls" && e.variants?.length > 1) {
-      sel = el("select");
-      const best = e.variants.find((v) => v.height && v.height <= preferred) ?? e.variants[e.variants.length - 1];
-      for (const v of e.variants) sel.append(el("option", { value: v.url, textContent: variantLabel(v), selected: v === best }));
-    }
-    const kindText = e.kind === "hls" ? `HLS${e.variants?.length === 1 ? " · " + variantLabel(e.variants[0]) : ""}` : `${e.ext.toUpperCase()} · ${fmtBytes(e.size)}`;
-    const meta = el("div", { className: "meta", textContent: `${kindText} — ${e.url}` });
-    const remove = el("button", { textContent: "×", title: "목록에서 제거" });
-
-    btn.onclick = async () => {
-      btn.disabled = true;
-      const r = await send({ type: "enqueue", tabId: tab.id, entryId: e.id, variantUrl: sel?.value, filename: name.value });
-      if (r.blocked) dupEl.textContent = `${r.blocked.label} 받지 않음: ${r.blocked.match}`;
-      else if (r.error) { dupEl.textContent = r.error; btn.disabled = false; }
-      else { btn.textContent = "추가됨"; renderJobs(); }
-    };
-    remove.onclick = async () => { await send({ type: "remove-detected", tabId: tab.id, entryId: e.id }); renderDetected(); };
-    let t;
-    name.oninput = () => { clearTimeout(t); t = setTimeout(() => refreshDup(name, dupEl, btn), 250); };
-
-    box.append(el("div", { className: "item" }, meta, el("div", { className: "row" }, name, sel, btn, remove), dupEl));
-    refreshDup(name, dupEl, btn);
+  renderDetState(detList, scanning);
+  if (!list?.length) {
+    box.append(el("p", { className: "empty", textContent: scanning ? "페이지를 살피는 중" : "이 페이지에서 찾은 영상 없음. 영상을 재생하면 나타남" }));
+    return;
   }
+  for (const e of list) box.append(detectCard(e));
 }
 
+function renderDetState(list, scanning) {
+  const fresh = list.filter((e) => !e.dup).length;
+  const [cls, text] = list.length
+    ? fresh ? ["found", "검색 완료"] : ["dup", "중복"]
+    : scanning ? ["scanning", "검색 중"] : ["none", "검색 종료"];
+  const site = hostOf(tab.url);
+  $("detState").replaceChildren(el("span", { className: `badge ${cls}`, textContent: text }),
+    el("span", { textContent: `감지 항목 ${list.length}건${site ? " · " + site : ""}` }));
+}
+
+function detectCard(e) {
+  const card = el("div", { className: "card" });
+  const name = el("input", { className: "name", value: tab.title || e.page_title || "video", spellcheck: false });
+  const go = el("button", { className: "go" }, icon("download", 16), "받기");
+  const meta = el("div", { className: "meta" });
+  let sel = null;
+  let variant = e.variants?.[0];
+
+  if (e.kind === "hls" && e.variants?.length > 1) {
+    sel = el("select", { className: "pill" });
+    const best = e.variants.find((v) => v.height && v.height <= preferred) ?? e.variants[e.variants.length - 1];
+    for (const v of e.variants) sel.append(el("option", { value: v.url, textContent: v.height ? `${v.height}p` : mbps(v.bandwidth) || "기본", selected: v === best }));
+    variant = best;
+  }
+  const sizeEl = el("span", { className: "size" });
+  const fmt = el("div", { className: "fmt" }, e.kind === "hls" ? "HLS" : e.ext.toUpperCase(),
+    sel ?? (variant?.height ? el("span", { className: "pill", textContent: `${variant.height}p` }) : null));
+
+  // HLS 크기는 대역폭 × 길이로 어림함
+  const updateInfo = () => {
+    if (e.kind === "direct") sizeEl.textContent = fmtBytes(e.size) || "";
+    else sizeEl.textContent = variant?.bandwidth && variant?.duration ? `약 ${fmtBytes((variant.bandwidth * variant.duration) / 8)}` : "";
+    const parts = [e.kind === "hls" ? mbps(variant?.bandwidth) : "", variant?.codecs?.split(",")[0] ?? ""].filter(Boolean);
+    meta.className = "meta";
+    meta.textContent = parts.join(" · ");
+  };
+  if (sel) sel.onchange = () => { variant = e.variants.find((v) => v.url === sel.value); updateInfo(); };
+  updateInfo();
+
+  // 중복이면 카드를 빨간 배경으로 바꾸고 일치한 목록 코드를 보임
+  let dup = e.dup;
+  const showDup = () => {
+    card.classList.toggle("dup", !!dup);
+    if (dup) { meta.className = "meta dupinfo"; meta.textContent = `중복 · 파일목록에 ${dup.match} 있음`; }
+    else updateInfo();
+  };
+  const refreshDup = async () => {
+    dup = (await send({ type: "dupcheck", filename: name.value })).dup;
+    e.dup = dup;
+    showDup();
+    renderDetState(detList, detScanning);
+  };
+  let t;
+  name.oninput = () => { clearTimeout(t); t = setTimeout(refreshDup, 250); };
+
+  go.onclick = async () => {
+    if (dup?.kind === "queued") { alert(`이미 받는 중: ${dup.match}`); return; }
+    if (dup && !confirm(`이미 받은 영상임\n${dup.match}\n\n그래도 받을까?`)) return;
+    go.disabled = true;
+    const r = await send({ type: "enqueue", tabId: tab.id, entryId: e.id, variantUrl: sel?.value ?? variant?.url, filename: name.value, force: !!dup });
+    if (r.blocked) { dup = r.blocked; showDup(); go.disabled = false; }
+    else if (r.error) { meta.className = "meta err"; meta.textContent = r.error; go.disabled = false; }
+    else { go.replaceChildren("추가됨"); renderJobs(); }
+  };
+
+  card.append(name, el("div", { className: "body" },
+    thumb(e.poster, variant?.duration),
+    el("div", { className: "info" }, el("div", { className: "row" }, sizeEl, fmt, go), meta)));
+  showDup();
+  refreshDup();
+  return card;
+}
+
+// ---------- 다운로드 목록 ----------
+const speedOf = new Map();
+
+function rate(j, got) {
+  const now = Date.now();
+  const s = speedOf.get(j.id);
+  if (!s) { speedOf.set(j.id, { got, t: now, v: 0 }); return 0; }
+  const dt = (now - s.t) / 1000;
+  if (dt >= 1) {
+    const v = Math.max(0, (got - s.got) / dt);
+    s.v = s.v ? s.v * 0.6 + v * 0.4 : v;
+    s.got = got;
+    s.t = now;
+  }
+  return s.v;
+}
+
+const hms = (sec) => {
+  sec = Math.round(sec);
+  const p = (n) => String(n).padStart(2, "0");
+  const h = Math.floor(sec / 3600);
+  return h ? `${h}:${p(Math.floor(sec / 60) % 60)}:${p(sec % 60)}` : `${p(Math.floor(sec / 60))}:${p(sec % 60)}`;
+};
+
+function jobView(j) {
+  const p = j.progress;
+  const got = p?.fetched_bytes_count ?? j.bytes ?? 0;
+  let pct = j.status === "completed" ? 100 : j.status === "paused" ? j.paused_percent ?? 0 : p?.percent ?? (j.segments_total ? (j.segments_done / j.segments_total) * 100 : 0);
+  pct = Math.max(0, Math.min(100, pct));
+  let bar = "";
+  let info = "";
+  let err = false;
+
+  if (LIVE.has(j.status)) {
+    if (j.status === "queued") info = "대기 중";
+    else if (j.status === "finalizing") info = "마무리 중";
+    else {
+      const v = rate(j, got);
+      const left = v && pct > 0 && pct < 100 ? ((got / pct) * (100 - pct)) / v : 0;
+      info = [got && `${fmtBytes(got)} 받음`, v && `${fmtBytes(v)}/s`, left && `남은 시간 ${hms(left)}`].filter(Boolean).join(" · ");
+    }
+  } else if (j.status === "paused") { bar = "pause"; info = [got && `${fmtBytes(got)} 받음`, "일시정지됨"].filter(Boolean).join(" · "); }
+  else if (j.status === "completed") { bar = "done"; info = "저장됨"; }
+  else if (FAIL.has(j.status)) {
+    bar = "fail"; err = true;
+    info = j.status === "cancelled" ? "취소됨" : j.error || { incomplete: "일부 구간을 받지 못함", interrupted: "중단됨" }[j.status] || j.reason || "실패";
+  }
+  return { pct, bar, info, err, got };
+}
+
+function jobCard(j) {
+  const v = jobView(j);
+  const live = LIVE.has(j.status);
+  const done = j.status === "completed";
+  const paused = j.status === "paused";
+  const failed = FAIL.has(j.status);
+  const act = (type, extra = {}) => async () => { await send({ type, ...extra }); renderJobs(); };
+
+  const ext = (j.ext || (j.kind === "direct" ? j.filename.split(".").pop() : "") || "HLS").toUpperCase();
+  const title = j.kind === "hls" && j.ext ? `${j.filename}.${j.ext}` : j.filename;
+  const size = j.out_bytes || (done ? j.bytes : 0) || j.size || 0;
+
+  const del = async () => {
+    const what = done ? "저장된 파일을 디스크에서 지움" : "받던 데이터를 지움";
+    if (!confirm(`${what}\n${title}\n\n되돌릴 수 없음. 지울까?`)) return;
+    await send({ type: "delete-file", id: j.id });
+    renderJobs();
+  };
+
+  const fn = el("div", { className: "fn" },
+    iconButton("folder", "folder", "폴더 열기", act("show", { id: j.id }), !done),
+    iconButton("trash", "del", "파일 삭제", del, live),
+    iconButton("refresh", "redo", done ? "재다운로드" : "다시 시도",
+      done ? act("restart", { ids: [j.id], force: true }) : act("resume", { ids: [j.id] }), !(done || failed)),
+    j.status === "downloading"
+      ? iconButton("pause", "pause", "일시정지", act("pause", { id: j.id }))
+      : iconButton("download", "resume", "받기(재개)", act("resume", { ids: [j.id] }), !paused));
+
+  // ✕: 받는 중이면 취소, 그 외에는 목록에서 뺌(로그에는 남음)
+  const x = live || paused
+    ? iconButton("x", "close", "취소", act("abort", { id: j.id }))
+    : iconButton("x", "close", "목록에서 제거", act("hide", { id: j.id }));
+
+  return el("div", { className: "card" },
+    el("div", { className: "title" }, el("span", { textContent: title }), x),
+    el("div", { className: "body" },
+      thumb(j.poster, j.duration_total_s),
+      el("div", { className: "info" },
+        el("div", { className: "row" },
+          el("span", { className: "size", textContent: fmtBytes(size) }),
+          el("div", { className: "fmt" }, ext, j.height ? el("span", { className: "pill", textContent: `${j.height}p` }) : null),
+          fn),
+        el("div", { className: `bar ${v.bar}` }, el("i", { style: `width:${v.pct}%` }), el("b", { textContent: `${Math.floor(v.pct)}%` })),
+        el("div", { className: `meta${v.err ? " err" : ""}`, textContent: v.info }))));
+}
+
+let lastSig = "";
 async function renderJobs() {
   const { jobs } = await send({ type: "jobs" });
+
+  // 진행 중·일시정지 + 최근 끝난 10건. 전체는 로그 페이지에서 봄
+  const shown = jobs.filter((j) => !j.hidden && j.status !== "blocked");
+  const live = shown.filter((j) => LIVE.has(j.status) || j.status === "paused");
+  const recent = shown.filter((j) => !live.includes(j)).slice(0, 10);
+  const list = [...live, ...recent];
+
+  // 바뀐 것이 없으면 다시 그리지 않음(호버·포커스 유지)
+  const sig = JSON.stringify(list.map((j) => [j.id, j.status, Math.floor(jobView(j).pct), j.progress?.fetched_bytes_count]));
+  if (sig === lastSig) return;
+  lastSig = sig;
+
   const box = $("jobs");
-  box.textContent = "";
-
-  // 진행 중 + 최근 끝난 10건만 보임. 전체는 로그 페이지에서 봄
-  const live = jobs.filter((j) => ["queued", "downloading", "finalizing"].includes(j.status));
-  const recent = jobs.filter((j) => !live.includes(j) && j.status !== "blocked").slice(0, 10);
-  if (!live.length && !recent.length) { box.append(el("p", { className: "muted", textContent: "작업 없음" })); return; }
-
-  for (const j of [...live, ...recent]) {
-    const p = j.progress;
-    const pct = p?.percent ?? (j.status === "completed" ? 100 : 0);
-    const info = [STATUS_KO[j.status] || j.status];
-    if (p && j.status !== "completed") info.push(`${pct.toFixed(1)}%`);
-    if (p?.fetched_bytes_count) info.push(fmtBytes(p.fetched_bytes_count));
-    if (p?.segments_total) info.push(`${p.segments_done}/${p.segments_total}${p.segments_skipped ? ` (건너뜀 ${p.segments_skipped})` : ""}`);
-    if (j.reason && j.status !== "completed") info.push(j.reason);
-    const item = el("div", { className: "item" },
-      el("div", {}, el("span", { className: `st-${j.status}`, textContent: `[${info[0]}] ` }), j.filename),
-      el("div", { className: "meta", textContent: info.slice(1).join(" · ") }),
-    );
-    if (live.includes(j)) {
-      item.append(el("div", { className: "bar" }, el("i", { style: `width:${pct}%` })));
-      const stop = el("button", { textContent: "취소" });
-      stop.onclick = async () => { await send({ type: "abort", id: j.id }); renderJobs(); };
-      item.append(el("div", { className: "row" }, stop));
-    }
-    box.append(item);
-  }
+  if (!list.length) { box.replaceChildren(el("p", { className: "empty", textContent: "받은 영상 없음" })); return; }
+  box.replaceChildren(...list.map(jobCard));
 }
 
-async function initSettings() {
-  const s = await send({ type: "settings:get" });
-  $("maxc").value = s.max_concurrent_downloads;
-  $("pq").value = String(s.preferred_quality);
-  $("dir").value = s.download_directory;
-  $("maxc").onchange = () => send({ type: "settings:set", patch: { max_concurrent_downloads: Math.max(1, Math.min(10, Number($("maxc").value) || 1)) } });
-  $("pq").onchange = () => send({ type: "settings:set", patch: { preferred_quality: Number($("pq").value) } }).then(renderDetected);
-  $("dir").onchange = () => send({ type: "settings:set", patch: { download_directory: $("dir").value.trim() } });
+// ---------- 헤더 ----------
+function themeIcon() {
+  $("theme").replaceChildren(icon(currentTheme() === "dark" ? "sun" : "moon", 20));
 }
 
+$("logo").append(icon("download", 20), "FDH");
+$("openLog").append(icon("list", 20));
+$("openSettings").append(icon("gear", 20));
+$("theme").onclick = async () => { await toggleTheme(); themeIcon(); };
 $("openLog").onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL("src/pages/log.html") });
-$("openFiles").onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL("src/pages/files.html") });
+$("openSettings").onclick = () => chrome.runtime.openOptionsPage();
 
 (async () => {
-  [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  await initSettings();
+  await applyTheme();
+  themeIcon();
+  // ?tab=ID: 별도 창이나 테스트에서 대상 탭을 지정함
+  const want = Number(new URLSearchParams(location.search).get("tab"));
+  tab = want ? await chrome.tabs.get(want) : (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
+
+  // 패널을 열면 툴바의 완료·오류 표시를 지움
+  send({ type: "panel:opened" });
   await renderDetected();
   await renderJobs();
-  setInterval(renderJobs, 500);
+  setInterval(renderJobs, 1000);
 })();

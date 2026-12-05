@@ -74,8 +74,10 @@ http.createServer((req, res) => {
     const n = (hits.get(p) || 0) + 1;
     hits.set(p, n);
     if (FLAKY.has(i) && n === 1) { res.writeHead(503); return res.end(); }
-    res.writeHead(200, { "content-type": "video/mp2t" });
-    return res.end(encrypt(i, SEQ));
+
+    // SEG_DELAY_MS: 일시정지 검증용으로 세그먼트 응답을 늦춤
+    const delay = Number(process.env.SEG_DELAY_MS) || 0;
+    return void setTimeout(() => { res.writeHead(200, { "content-type": "video/mp2t" }); res.end(encrypt(i, SEQ)); }, delay);
   }
   if (p === "/direct.mp4") {
     const body = Buffer.alloc(2 * 1024 * 1024, 7);

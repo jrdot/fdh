@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>FDH 설정</title>
+<link rel="stylesheet" href="../ui/tokens.css">
+<style>
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 14px "Pretendard", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif; }
+  main { max-width: 720px; margin: 32px auto; padding: 0 24px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  .note { color: var(--fg-3); font-size: 12px; margin-bottom: 24px; }
+  h2 { font-size: 15px; margin: 24px 0 8px; color: var(--fg-2); }
+  .card { background: var(--card); border: 1px solid var(--card-line); border-radius: 8px; }
+  .item { display: flex; align-items: center; gap: 16px; padding: 14px 18px; border-top: 1px solid var(--line-soft); }
+  .item:first-child { border-top: 0; }
+  .item label { flex: 1; }
+  .item small { display: block; color: var(--fg-3); font-size: 12px; margin-top: 2px; }
+  input, select { font: inherit; color: var(--fg); background: var(--input); border: 1px solid var(--line); border-radius: 4px; height: 32px; padding: 0 8px; }
+  input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--primary); }
+  a { color: var(--primary); }
+</style>
+</head>
+<body>
+<main>
+  <h1>설정</h1>
+  <div class="note">임시 설정 화면. 시안(설정 화면)의 전체 구성은 다음 단계에서 적용함 · <a href="../pages/log.html">로그</a> · <a href="../pages/files.html">파일목록</a></div>
+
+  <h2>화면</h2>
+  <div class="card">
+    <div class="item"><label for="theme">테마</label>
+      <select id="theme"><option value="system">시스템</option><option value="light">라이트</option><option value="dark">다크</option></select></div>
+  </div>
+
+  <h2>다운로드</h2>
+  <div class="card">
+    <div class="item"><label for="max_concurrent_downloads">동시 실행<small>한 번에 받는 작업 수(1–10)</small></label><input id="max_concurrent_downloads" type="number" min="1" max="10" style="width:72px"></div>
+    <div class="item"><label for="preferred_quality">기본 화질<small>이 값 이하에서 가장 높은 화질을 고름</small></label>
+      <select id="preferred_quality"><option>2160</option><option>1440</option><option>1080</option><option>720</option><option>480</option><option>360</option></select></div>
+    <div class="item"><label for="download_directory">하위 폴더<small>다운로드 폴더 안의 경로. 비우면 바로 저장</small></label><input id="download_directory" type="text" placeholder="예: FDH" style="width:220px"></div>
+  </div>
+
+  <h2>알림</h2>
+  <div class="card">
+    <div class="item"><label for="notify_complete">받기 완료 알림</label><input id="notify_complete" type="checkbox"></div>
+    <div class="item"><label for="notify_error">받기 실패 알림</label><input id="notify_error" type="checkbox"></div>
+    <div class="item"><label for="notify_dup">중복 영상 감지 알림<small>파일목록에 있는 영상을 감지하면 알림</small></label><input id="notify_dup" type="checkbox"></div>
+  </div>
+</main>
+<script type="module" src="options.js"></script>
+</body>
+</html>

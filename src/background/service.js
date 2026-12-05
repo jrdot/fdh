@@ -5,11 +5,17 @@ import { isMaster, parseMaster, parseMedia, pickVariant } from "../lib/m3u8.js";
 import { extractCode, normCode, normName, codeMatches, classify, LABELS } from "../lib/videocode.js";
 import { withExt, joinDir, extFromUrl, sanitize } from "../lib/filename.js";
 import * as db from "../lib/db.js";
+import { badgeState } from "../lib/status.js";
+import { iconImageData, iconDataUrl, ICON_BLUE, ICON_GREY } from "../lib/icon.js";
 
 const DEFAULT_SETTINGS = {
   max_concurrent_downloads: 6,
   preferred_quality: 1080,
   download_directory: "",
+  notify_complete: true,
+  notify_error: true,
+  notify_dup: false,
+  theme: "system",
 };
 const FINAL = new Set(["completed", "failed", "incomplete", "cancelled", "interrupted", "blocked"]);
 const KEEP_HEADERS = ["referer", "origin", "cookie", "authorization"];
@@ -63,18 +69,53 @@ function withTab(tabId, fn) {
     const list = (await chrome.storage.session.get(key))[key] || [];
     const out = await fn(list);
     if (out) await chrome.storage.session.set({ [key]: out });
-    await updateBadge(tabId, out || list);
+    refreshBadges();
     return out || list;
   }).catch((e) => console.warn("withTab", e));
   tabLocks.set(tabId, next);
   return next;
 }
 
-async function updateBadge(tabId, list) {
-  try {
-    await chrome.action.setBadgeText({ tabId, text: list.length ? String(list.length) : "" });
-    await chrome.action.setBadgeBackgroundColor({ tabId, color: "#1a73e8" });
-  } catch {}
+// ---------- 툴바 상태 표시 ----------
+// 검색 중: 메인 프레임 이동부터 로드 완료 후 잠시까지. 서비스 워커가 다시 뜨면 잊어도 됨
+const scanning = new Map();
+const SCAN_GRACE_MS = 3000;
+
+// 패널을 열기 전까지 남기는 표시(완료·오류). 서비스 워커가 다시 떠도 유지되게 session에 둠
+async function flags() {
+  return (await chrome.storage.session.get("flags")).flags || { error: false, complete: false };
+}
+async function setFlags(patch) {
+  await chrome.storage.session.set({ flags: { ...(await flags()), ...patch } });
+  refreshBadges();
+}
+
+let icons = null;
+const iconSet = () => (icons ??= { normal: iconImageData(ICON_BLUE), grey: iconImageData(ICON_GREY) });
+
+let badgeTimer = null;
+function refreshBadges() {
+  clearTimeout(badgeTimer);
+  badgeTimer = setTimeout(() => applyBadges().catch((e) => console.warn("badge", e)), 200);
+}
+
+async function applyBadges() {
+  const [tabs, jobs, f] = await Promise.all([chrome.tabs.query({}), db.all("jobs"), flags()]);
+  for (const t of tabs) {
+    const b = badgeState({
+      jobs, detected: await getTabList(t.id), scanning: scanning.has(t.id),
+      unseenError: f.error, unseenComplete: f.complete,
+    });
+    const tabId = t.id;
+    try {
+      await chrome.action.setBadgeText({ tabId, text: b.text });
+      if (b.color) {
+        await chrome.action.setBadgeBackgroundColor({ tabId, color: b.color });
+        await chrome.action.setBadgeTextColor?.({ tabId, color: b.textColor });
+      }
+      await chrome.action.setIcon({ tabId, imageData: b.grey ? iconSet().grey : iconSet().normal });
+    } catch {}
+  }
 }
 
 async function getTabList(tabId) {
@@ -84,9 +125,21 @@ async function getTabList(tabId) {
 
 chrome.webNavigation.onCommitted.addListener((d) => {
   if (d.frameId !== 0) return;
+  clearTimeout(scanning.get(d.tabId));
+  scanning.set(d.tabId, null);
+  for (const k of dupNotified) if (k.startsWith(`${d.tabId}:`)) dupNotified.delete(k);
   withTab(d.tabId, () => []);
 });
-chrome.tabs.onRemoved.addListener((tabId) => chrome.storage.session.remove(`tab:${tabId}`));
+chrome.webNavigation.onCompleted.addListener((d) => {
+  if (d.frameId !== 0) return;
+  clearTimeout(scanning.get(d.tabId));
+  scanning.set(d.tabId, setTimeout(() => { scanning.delete(d.tabId); refreshBadges(); }, SCAN_GRACE_MS));
+});
+chrome.tabs.onRemoved.addListener((tabId) => {
+  clearTimeout(scanning.get(tabId));
+  scanning.delete(tabId);
+  chrome.storage.session.remove(`tab:${tabId}`);
+});
 
 chrome.webRequest.onResponseStarted.addListener(
   (d) => {
@@ -113,6 +166,10 @@ async function onDetected(kind, d, headers) {
     headers,
     detected: Date.now(),
   };
+
+  // 감지 시점에 파일목록과 대조함. 이름은 받기 전 기본값(탭 제목)으로 판정함
+  base.dup = await dupCheck(base.page_title || "");
+  if (base.dup) notifyDup(d.tabId, base.dup).catch(() => {});
 
   if (kind === "direct") {
     const ct = header(d.responseHeaders, "content-type").split(";")[0];
@@ -251,7 +308,7 @@ async function dupCheck(filename, exceptJobId) {
 const progress = new Map();
 const active = new Set();
 
-async function enqueue({ tabId, entryId, variantUrl, filename }) {
+async function enqueue({ tabId, entryId, variantUrl, filename, force }) {
   const list = await getTabList(tabId);
   const e = list.find((x) => x.id === entryId);
   if (!e) return { error: "감지 항목 없음" };
@@ -284,13 +341,15 @@ async function enqueue({ tabId, entryId, variantUrl, filename }) {
     updated: Date.now(),
   };
 
+  // force: 사용자가 중복을 알고 "그래도 받기"를 고른 경우
   const dup = await dupCheck(job.filename);
-  if (dup) {
+  if (dup && !(force && dup.kind === "dup")) {
     await log("blocked", { ...job, status: "blocked" }, { reason: `${dup.label} ${dup.match}` });
     return { blocked: dup };
   }
   await db.put("jobs", job);
   await log("queued", job);
+  refreshBadges();
   pump();
   return { job };
 }
@@ -321,6 +380,7 @@ async function updateJob(id, patch) {
   if (!j) return null;
   const n = { ...j, ...patch, updated: Date.now() };
   await db.put("jobs", n);
+  if (patch.status && patch.status !== j.status) refreshBadges();
   return n;
 }
 
@@ -362,7 +422,7 @@ async function startDirect(job) {
   // 이어 받기: 중단된 다운로드를 재개할 수 있으면 재개함
   if (job.download_id) {
     const [d] = await chrome.downloads.search({ id: job.download_id });
-    if (d && d.state === "interrupted" && d.canResume) {
+    if (d && (d.state === "interrupted" || d.paused) && d.canResume) {
       await chrome.downloads.resume(d.id);
       downloadId = d.id;
     }
@@ -407,6 +467,16 @@ async function onWorker(m) {
     return;
   }
 
+  // 일시정지는 Worker를 멈춘 것이라 받은 세그먼트를 그대로 두고 슬롯만 비움. 재개하면 이어 받음
+  if (m.reason === "user_abort" && job.pausing) {
+    const pct = m.segments_total ? (m.segments_done / m.segments_total) * 100 : progress.get(job.id)?.percent ?? 0;
+    await updateJob(job.id, { ...stats, status: "paused", pausing: false, paused_percent: pct });
+    await log("paused", job);
+    active.delete(job.id);
+    progress.delete(job.id);
+    pump();
+    return;
+  }
   const status = m.reason === "user_abort" ? "cancelled" : m.reason === "percentage_incomplete" ? "incomplete" : "failed";
   await endJob(job.id, status, { ...stats, reason: m.reason });
 }
@@ -423,6 +493,9 @@ async function endJob(id, status, patch = {}) {
   await removeRule(job.rule_id);
   const ev = { completed: "completed", cancelled: "cancelled", incomplete: "incomplete", interrupted: "interrupted" }[status] || "failed";
   await log(ev, job);
+  if (status === "completed") await setFlags({ complete: true });
+  else if (status !== "cancelled") await setFlags({ error: true });
+  notifyEnd(job).catch((e) => console.warn("notify", e));
 
   if (status === "completed") {
     // 완료 파일을 파일목록에 자동 추가
@@ -472,21 +545,71 @@ async function directProgress(job) {
   return { status: job.status, percent: total ? (d.bytesReceived / total) * 100 : 0, fetched_bytes_count: d.bytesReceived };
 }
 
+// ---------- 데스크톱 알림 ----------
+const LOG_URL = "src/pages/log.html";
+let notifyIcon = null;
+const icon128 = async () => (notifyIcon ??= await iconDataUrl(128));
+const fileOf = (j) => String(j.saved_name || j.filename || "").split(/[\\/]/).pop();
+const mb = (n) => (n ? ` · ${n >= 1024 ** 3 ? (n / 1024 ** 3).toFixed(2) + " GB" : (n / 1024 ** 2).toFixed(1) + " MB"}` : "");
+
+async function notifyEnd(job) {
+  const s = await settings();
+  if (job.status === "completed" && s.notify_complete) {
+    await chrome.notifications.create(`fdh:done:${job.id}`, {
+      type: "basic", iconUrl: await icon128(), title: "받기 완료", message: fileOf(job) + mb(job.bytes),
+      buttons: [{ title: "폴더 열기" }, { title: "닫기" }],
+    });
+  } else if (["failed", "incomplete", "interrupted"].includes(job.status) && s.notify_error) {
+    await chrome.notifications.create(`fdh:fail:${job.id}`, {
+      type: "basic", iconUrl: await icon128(), title: "받기 실패", message: `${fileOf(job)} · ${job.error || job.reason || job.status}`,
+      buttons: [{ title: "다시 시도" }, { title: "로그 보기" }],
+    });
+  }
+}
+
+// 같은 탭·같은 코드는 한 번만 알림. 페이지를 옮기면 다시 알림
+const dupNotified = new Set();
+async function notifyDup(tabId, dup) {
+  const key = `${tabId}:${dup.code}`;
+  if (dupNotified.has(key) || !(await settings()).notify_dup) return;
+  dupNotified.add(key);
+  await chrome.notifications.create(`fdh:dup:${key}`, {
+    type: "basic", iconUrl: await icon128(), title: "이미 받은 영상", message: `${dup.code} · 파일목록에 ${dup.match} 있음`,
+  });
+}
+
+chrome.notifications.onButtonClicked.addListener(async (nid, i) => {
+  const [, kind, id] = nid.split(":");
+  chrome.notifications.clear(nid);
+  if (kind === "done" && i === 0) {
+    const job = await db.get("jobs", id);
+    if (job?.download_id) chrome.downloads.show(job.download_id);
+  } else if (kind === "fail") {
+    if (i === 0) await resumeJobs([id]);
+    else chrome.tabs.create({ url: chrome.runtime.getURL(LOG_URL) });
+  }
+});
+
 // ---------- 작업 제어 ----------
 async function abortJob(id) {
   const job = await db.get("jobs", id);
   if (!job) return;
   if (job.status === "queued") return endJob(id, "cancelled", { reason: "user_abort" });
+  if (job.status === "paused") {
+    if (job.download_id && job.saving) await chrome.downloads.cancel(job.download_id).catch(() => {});
+    return endJob(id, "cancelled", { reason: "user_abort" });
+  }
   if (job.download_id && job.saving) await chrome.downloads.cancel(job.download_id).catch(() => {});
   if (job.kind === "hls" && !job.saving) await toOffscreen({ type: "abort", id }).catch(() => {});
   if (job.kind === "direct" || job.saving) await endJob(id, "cancelled", { reason: "user_abort" });
 }
 
 async function resumeJobs(ids) {
+  await setFlags({ error: false });
   const out = { resumed: [], blocked: [] };
   for (const id of ids) {
     const job = await db.get("jobs", id);
-    if (!job || !FINAL.has(job.status) || job.status === "completed") continue;
+    if (!job || !(FINAL.has(job.status) || job.status === "paused") || job.status === "completed") continue;
     const dup = await dupCheck(job.filename, id);
     if (dup) { out.blocked.push({ id, ...dup }); await log("blocked", job, { reason: `${dup.label} ${dup.match}` }); continue; }
     await updateJob(id, { status: "queued", resumed: true, saving: false, reason: null, error: null, created: Date.now() });
@@ -496,13 +619,16 @@ async function resumeJobs(ids) {
   return out;
 }
 
-async function restartJobs(ids) {
+async function restartJobs(ids, force = false) {
+  await setFlags({ error: false });
   const out = { restarted: [], blocked: [] };
   for (const id of ids) {
     const job = await db.get("jobs", id);
     if (!job || !FINAL.has(job.status)) continue;
     const dup = await dupCheck(job.filename, id);
-    if (dup) { out.blocked.push({ id, ...dup }); await log("blocked", job, { reason: `${dup.label} ${dup.match}` }); continue; }
+
+    // 완료 항목 재다운로드는 사용자가 고른 것이라 파일목록 중복을 막지 않음
+    if (dup && !(force && dup.kind === "dup")) { out.blocked.push({ id, ...dup }); await log("blocked", job, { reason: `${dup.label} ${dup.match}` }); continue; }
     await db.delByIndex("segments", "job_id", id);
     if (job.kind === "hls") await toOffscreen({ type: "cleanup", id }).catch(() => {});
     await updateJob(id, {
@@ -514,6 +640,43 @@ async function restartJobs(ids) {
   }
   pump();
   return out;
+}
+
+async function pauseJob(id) {
+  const job = await db.get("jobs", id);
+  if (!job || job.status !== "downloading") return;
+  if (job.kind === "direct" || job.saving) {
+    if (job.download_id) await chrome.downloads.pause(job.download_id).catch(() => {});
+    const p = await directProgress(job);
+    await updateJob(id, { status: "paused", paused_percent: p?.percent ?? 0, bytes: p?.fetched_bytes_count ?? job.bytes });
+    await log("paused", job);
+    active.delete(id);
+    pump();
+    return;
+  }
+  await updateJob(id, { pausing: true });
+  await toOffscreen({ type: "abort", id }).catch(() => {});
+}
+
+// 파일 삭제: 저장된 파일(또는 받다 만 데이터)을 지우고 패널 목록에서 뺌. 로그와 파일목록은 남김
+async function deleteJobFile(id) {
+  const job = await db.get("jobs", id);
+  if (!job) return { ok: false };
+  if (!FINAL.has(job.status)) await abortJob(id);
+  if (job.download_id) {
+    await chrome.downloads.removeFile(job.download_id).catch(() => {});
+    await chrome.downloads.erase({ id: job.download_id }).catch(() => {});
+  }
+  await db.delByIndex("segments", "job_id", id);
+  if (job.kind === "hls") await toOffscreen({ type: "cleanup", id }).catch(() => {});
+  await updateJob(id, { hidden: true, file_deleted: true });
+  await log("file_deleted", job);
+  return { ok: true };
+}
+
+async function showJobFile(id) {
+  const job = await db.get("jobs", id);
+  if (job?.download_id) chrome.downloads.show(job.download_id);
 }
 
 // ---------- 시작 시 복구 ----------
@@ -548,7 +711,7 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
       case "detected": {
         const list = await getTabList(m.tabId);
         const s = await settings();
-        return { list, preferred_quality: s.preferred_quality };
+        return { list, preferred_quality: s.preferred_quality, scanning: scanning.has(m.tabId) };
       }
       case "dupcheck": return { dup: await dupCheck(m.filename) };
       case "enqueue": return enqueue(m);
@@ -565,8 +728,13 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
         return { jobs: out };
       }
       case "abort": await abortJob(m.id); return { ok: true };
+      case "pause": await pauseJob(m.id); return { ok: true };
+      case "delete-file": return deleteJobFile(m.id);
+      case "show": await showJobFile(m.id); return { ok: true };
+      case "hide": await updateJob(m.id, { hidden: true }); return { ok: true };
+      case "panel:opened": await setFlags({ error: false, complete: false }); return { ok: true };
       case "resume": return resumeJobs(m.ids);
-      case "restart": return restartJobs(m.ids);
+      case "restart": return restartJobs(m.ids, m.force);
       case "settings:get": return settings();
       case "settings:set": {
         const s = { ...(await settings()), ...m.patch };

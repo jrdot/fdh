@@ -76,7 +76,8 @@ FDH(File Download Helper) 개발자와 에이전트가 따라야 할 기획·요
 
 ### 데이터
 - IndexedDB `fdh`: `jobs`, `segments`, `files`, `log` (필드는 [design.md](design.md))
-- `chrome.storage.local`: 설정(`max_concurrent_downloads` 6, `preferred_quality` 1080, `download_directory` "", `log_hidden_cols`)
+- `chrome.storage.local`: 설정(`max_concurrent_downloads` 6, `preferred_quality` 1080, `download_directory` "", `theme` "system", `notify_complete`·`notify_error` true, `notify_dup` false, `log_hidden_cols`)
+- `chrome.storage.session`의 `flags`: 패널을 열기 전까지 남기는 완료·오류 표시
 - `chrome.storage.session`: 탭별 감지 목록
 
 ### 메시지 API (service worker)
@@ -91,6 +92,8 @@ FDH(File Download Helper) 개발자와 에이전트가 따라야 할 기획·요
 npm test                        # 단위 테스트
 node tools/hls-test-server.js   # http://localhost:8787 (AES-128, 360/720 variant, Referer 필수, seg3·seg17 첫 요청 503)
 node tools/e2e.js               # Playwright Chromium 자동 E2E
+SHOT=<폴더> node tools/e2e.js   # 패널 다크·라이트 화면 PNG 저장
+PAUSE=1 node tools/e2e.js       # 일시정지·재개 검증(서버를 SEG_DELAY_MS=250으로 실행)
 ```
 
 - 설치: `chrome://extensions` → 개발자 모드 → 압축해제된 확장 로드 → 저장소 루트

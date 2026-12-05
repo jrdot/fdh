@@ -3,28 +3,27 @@
 <head>
 <meta charset="utf-8">
 <title>FDH</title>
+<link rel="stylesheet" href="../ui/tokens.css">
 <link rel="stylesheet" href="popup.css">
 </head>
 <body>
 <header>
-  <strong>FDH</strong>
+  <span id="logo" class="logo"></span>
   <span class="grow"></span>
-  <button id="openLog">로그</button>
-  <button id="openFiles">파일목록</button>
+  <button id="theme" class="ib" title="테마 전환"></button>
+  <button id="openLog" class="ib" title="로그"></button>
+  <button id="openSettings" class="ib" title="설정"></button>
 </header>
 <section>
-  <h2>이 탭에서 감지됨</h2>
-  <div id="detected"><p class="muted">감지된 미디어 없음. 영상을 재생하면 나타남</p></div>
+  <h2>영상 감지</h2>
+  <div id="detState" class="sub"></div>
+  <div id="detected"></div>
 </section>
+<hr>
 <section>
-  <h2>작업</h2>
-  <div id="jobs"><p class="muted">진행 중인 작업 없음</p></div>
+  <h2>다운로드 목록</h2>
+  <div id="jobs"></div>
 </section>
-<footer>
-  <label>동시 실행 <input id="maxc" type="number" min="1" max="10" style="width:44px"></label>
-  <label>기본 화질 <select id="pq"><option>2160</option><option>1440</option><option>1080</option><option>720</option><option>480</option><option>360</option></select>p 이하</label>
-  <label>하위 폴더 <input id="dir" type="text" placeholder="Downloads 안" style="width:110px"></label>
-</footer>
 <script type="module" src="popup.js"></script>
 </body>
 </html>

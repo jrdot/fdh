@@ -1,0 +1,86 @@
+/* 디자인 토큰. 값은 Penpot 다크·라이트 패널 시안의 색 대응표(docs/HANDOFF.md)를 따름
+   html[data-theme]가 없으면 시스템 설정을 따름 */
+:root, html[data-theme="dark"] {
+  --bg: #2B2B31;
+  --card: #1F1F24;
+  --card-line: transparent;
+  --side: #232328;
+  --selected: #2F3B52;
+  --line: #4A4A52;
+  --line-soft: #2F2F36;
+  --head: #26262C;
+  --fg: #FFFFFF;
+  --fg-2: #B4B4BC;
+  --fg-3: #7A7A84;
+  --disabled: #55555E;
+  --pill: #D9D9DE;
+  --pill-fg: #111111;
+  --danger: #FF4D4D;
+  --resume: #2FC15A;
+  --primary: #0176F9;
+  --primary-muted: #3F5BBF;
+  --folder: #FFAA00;
+  --dup: #FF0000;
+  --dup-fg: #FF8A8A;
+  --bar-track: #8DB6FB;
+  --bar-fail: #FF4D4D;
+  --bar-fail-track: #F4A3A3;
+  --bar-pause: #FFAA00;
+  --bar-pause-track: #FFDD99;
+  --bar-done: #8A8A92;
+  --bar-done-track: #C9C9CF;
+  --input: #2B2B31;
+  --thumb: #3A3A42;
+  --thumb-2: #22222A;
+  color-scheme: dark;
+}
+
+html[data-theme="light"] {
+  --bg: #F7F7FB;
+  --card: #FFFFFF;
+  --card-line: #E5E5EC;
+  --side: #FFFFFF;
+  --selected: #E6F1FE;
+  --line: #E5E5EC;
+  --line-soft: #F0F0F6;
+  --head: #F7F7FB;
+  --fg: #111111;
+  --fg-2: #505050;
+  --fg-3: #999999;
+  --disabled: #C2C2C8;
+  --pill: #F1F1F5;
+  --pill-fg: #111111;
+  --danger: #DC0000;
+  --resume: #04B014;
+  --dup-fg: #DC0000;
+  --input: #FFFFFF;
+  --thumb: #D9D9DE;
+  --thumb-2: #B9B9C2;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: light) {
+  html:not([data-theme]) {
+    --bg: #F7F7FB;
+    --card: #FFFFFF;
+    --card-line: #E5E5EC;
+    --side: #FFFFFF;
+    --selected: #E6F1FE;
+    --line: #E5E5EC;
+    --line-soft: #F0F0F6;
+    --head: #F7F7FB;
+    --fg: #111111;
+    --fg-2: #505050;
+    --fg-3: #999999;
+    --disabled: #C2C2C8;
+    --pill: #F1F1F5;
+    --pill-fg: #111111;
+    --danger: #DC0000;
+    --resume: #04B014;
+    --dup-fg: #DC0000;
+    --input: #FFFFFF;
+    --thumb: #D9D9DE;
+  --thumb-2: #B9B9C2;
+    color-scheme: light;
+  }
+}
