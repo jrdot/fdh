@@ -61,9 +61,26 @@ function renderDetState(list, scanning) {
   const [cls, text] = list.length
     ? fresh ? ["found", "검색 완료"] : ["dup", "중복"]
     : scanning ? ["scanning", "검색 중"] : ["none", "검색 종료"];
-  const site = hostOf(tab.url);
-  $("detState").replaceChildren(el("span", { className: `badge ${cls}`, textContent: text }),
-    el("span", { textContent: `감지 항목 ${list.length}건${site ? " · " + site : ""}` }));
+  $("detBadge").className = `badge ${cls}`;
+  $("detBadge").textContent = text;
+  $("detBadge").title = `감지 항목 ${list.length}건`;
+  $("site").textContent = hostOf(tab.url);
+  postStatus();
+}
+
+// 플로팅이 접혔을 때 알약에 보일 상태: 받는 중 > 오류 > 검색 완료 > 완료
+let jobList = [];
+function postStatus() {
+  if (MODE !== "floating") return;
+  const live = jobList.filter((j) => j.status === "downloading" || j.status === "finalizing");
+  const last = jobList.find((j) => !LIVE.has(j.status) && j.status !== "paused");
+  const fresh = detList.filter((e) => !e.dup).length;
+  let s = { kind: "", text: "" };
+  if (live.length) s = { kind: "", text: `받는 중 ${Math.floor(live.reduce((a, j) => a + jobView(j).pct, 0) / live.length)}%` };
+  else if (last && FAIL.has(last.status) && last.status !== "cancelled") s = { kind: "error", text: "오류 !" };
+  else if (fresh) s = { kind: "found", text: `검색 완료 ${fresh}` };
+  else if (last?.status === "completed") s = { kind: "done", text: "완료 ✓" };
+  parent.postMessage({ fdh: "status", ...s }, "*");
 }
 
 function detectCard(e) {
@@ -230,6 +247,8 @@ async function renderJobs() {
   const live = shown.filter((j) => LIVE.has(j.status) || j.status === "paused");
   const recent = shown.filter((j) => !live.includes(j)).slice(0, 10);
   const list = [...live, ...recent];
+  jobList = list;
+  postStatus();
 
   // 바뀐 것이 없으면 다시 그리지 않음(호버·포커스 유지)
   const sig = JSON.stringify(list.map((j) => [j.id, j.status, Math.floor(jobView(j).pct), j.progress?.fetched_bytes_count]));
@@ -246,7 +265,6 @@ function themeIcon() {
   $("theme").replaceChildren(icon(currentTheme() === "dark" ? "sun" : "moon", 20));
 }
 
-$("logo").append(icon("download", 20), "FDH");
 $("openLog").append(icon("log", 20));
 $("openSettings").append(icon("gear", 20));
 $("switchMode").append(icon("windows", 20));

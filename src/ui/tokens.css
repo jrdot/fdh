@@ -42,6 +42,8 @@
   --dur-bg: #000000BF;
   --row-progress: #0176F940;
   --row-progress-pause: #FFAA0040;
+  --info-bg: #1B2A44;
+  --info-fg: #8DB6FB;
   color-scheme: dark;
 }
 
@@ -79,6 +81,8 @@ html[data-theme="light"] {
   --input: #FFFFFF;
   --thumb: #D9D9DE;
   --thumb-2: #B9B9C2;
+  --info-bg: #E5EEFF;
+  --info-fg: #0176F9;
   color-scheme: light;
 }
 
@@ -104,6 +108,8 @@ html[data-theme="light"] {
     --input: #FFFFFF;
     --thumb: #D9D9DE;
   --thumb-2: #B9B9C2;
+  --info-bg: #E5EEFF;
+  --info-fg: #0176F9;
     color-scheme: light;
   }
 }

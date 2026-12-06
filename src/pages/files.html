@@ -3,29 +3,42 @@
 <head>
 <meta charset="utf-8">
 <title>FDH 파일목록</title>
-<link rel="stylesheet" href="common.css">
+<link rel="stylesheet" href="../ui/tokens.css">
+<link rel="stylesheet" href="app.css">
 </head>
 <body>
-<div class="bar">
-  <strong>파일목록</strong>
-  <input id="q" type="search" placeholder="영상코드·파일명 검색" size="28">
-  <select id="src"><option value="">전체 출처</option><option value="upload">업로드</option><option value="download">다운로드</option></select>
-  <button id="upload">업로드</button>
-  <input id="file" type="file" multiple accept=".txt,.csv,.json,.xml,.tsv,text/*,application/json" hidden>
-  <button id="export">list.txt 내보내기</button>
-  <button id="delsel" disabled>선택 삭제</button>
-  <button id="delall">전체 삭제</button>
-  <span class="grow"></span>
-  <span id="msg" class="muted"></span>
-  <span id="count"></span>
-</div>
-<div class="wrap">
-  <table>
-    <thead><tr><th><input type="checkbox" id="chkall"></th><th>영상코드</th><th>파일명</th><th>출처</th><th>추가 일시</th></tr></thead>
-    <tbody id="body"></tbody>
-  </table>
-  <p id="more" class="muted"></p>
-</div>
+<main>
+  <div class="head"><h1>파일목록</h1><small id="summary"></small></div>
+  <div id="msg" class="banner" hidden><span></span><button class="ib" title="닫기"></button></div>
+  <div class="row">
+    <input id="q" class="in" type="search" placeholder="영상코드·파일명 검색" style="width:300px">
+    <select id="period" class="in" style="width:140px">
+      <option value="">전체 기간</option><option value="1">오늘</option><option value="7">최근 7일</option><option value="30">최근 30일</option><option value="90">최근 90일</option>
+    </select>
+    <select id="src" class="in" style="width:140px"><option value="">전체 출처</option><option value="upload">업로드</option><option value="download">다운로드</option></select>
+    <div id="kind" class="seg"><button data-v="" class="on">전체</button><button data-v="code">코드만 등록</button></div>
+    <span class="grow"></span>
+    <span id="count" class="dim"></span>
+  </div>
+  <div class="row">
+    <span id="selCount" class="sel-count"></span>
+    <button id="delsel" class="btn danger" disabled></button>
+    <span class="grow"></span>
+    <button id="upload" class="btn primary"></button>
+    <input id="file" type="file" multiple accept=".txt,.csv,.json,.xml,.tsv,text/*,application/json" hidden>
+    <button id="tplBlank" class="btn">빈 양식(.csv)</button>
+    <button id="tplSample" class="btn">예시 양식(.csv)</button>
+    <button id="export" class="btn"></button>
+    <button id="delall" class="btn danger">전체 삭제</button>
+  </div>
+  <div class="card">
+    <table>
+      <thead><tr><th><input type="checkbox" id="chkall"></th><th id="sortCode" class="sort" style="width:180px"></th><th>파일명</th><th style="width:100px">출처</th><th id="sortDate" class="sort" style="width:130px"></th><th style="width:48px"></th></tr></thead>
+      <tbody id="body"></tbody>
+    </table>
+    <div class="foot"><span>업로드 항목의 받은 날짜는 업로드한 날짜 · 영상코드가 같은 영상은 중복으로 표시함</span><div id="pager" class="pager"></div></div>
+  </div>
+</main>
 <script type="module" src="files.js"></script>
 </body>
 </html>

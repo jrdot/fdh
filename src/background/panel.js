@@ -36,61 +36,104 @@ chrome.windows.onBoundsChanged.addListener(async (w) => {
 });
 
 // 플로팅: 페이지에 패널 iframe을 띄움. 이미 있으면 닫음(툴바 클릭 토글)
-// chrome:// 등 주입할 수 없는 페이지면 윈도우형으로 대신 엶
+// chrome:// 등 주입할 수 없는 페이지면 그 탭에서만 박스형으로 대신 엶
 export async function toggleFloating(tabId) {
   try {
     await chrome.scripting.executeScript({ target: { tabId }, func: floating, args: [panelUrl("floating", tabId)] });
   } catch {
-    await openPanelWindow(tabId);
+    const tab = await chrome.tabs.get(tabId);
+    await chrome.action.setPopup({ tabId, popup: PAGE });
+    await chrome.action.openPopup({ windowId: tab.windowId }).catch(() => openPanelWindow(tabId));
   }
 }
 
 // 페이지에 주입되는 함수. 바깥 변수를 쓰지 않아야 함
+// 색 값은 docs/design-system/tokens.json(다크)과 같음. 페이지 안이라 tokens.css를 쓸 수 없어 여기서 정의함
 function floating(src) {
   const ID = "fdh-floating";
   const old = document.getElementById(ID);
   if (old) { old.remove(); return; }
 
+  const KEY = "floating_sites";
+  const site = location.hostname || "_";
   const host = document.createElement("div");
   host.id = ID;
-  host.style.cssText = "all:initial;position:fixed;z-index:2147483647;top:16px;right:16px;width:452px;height:600px;max-height:calc(100vh - 32px);display:flex;flex-direction:column;border-radius:10px;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,.35);";
+  host.style.cssText = "all:initial;position:fixed;z-index:2147483647;top:16px;right:16px;";
   const root = host.attachShadow({ mode: "closed" });
   root.innerHTML = `<style>
-    .grip { flex: none; height: 14px; cursor: move; display: grid; place-items: center; background: #2a2a31; touch-action: none; }
-    .grip::before { content: ""; width: 36px; height: 4px; border-radius: 2px; background: #8a8a92; }
+    :host { --bg:#2b2b31; --head:#26262c; --fg:#fff; --fg-2:#b4b4bc; --fg-3:#7a7a84; --line-soft:#2f2f36; --primary:#0176f9; --on-color:#fff;
+      --ok:#04b014; --err:#dc0000; --muted:#767676; }
+    .wrap { font: 11px "Pretendard","Noto Sans KR","Malgun Gothic",system-ui,sans-serif; }
+    .panel { width: 452px; height: 600px; max-height: calc(100vh - 32px); display: flex; flex-direction: column; border-radius: 10px; overflow: hidden; box-shadow: 0 8px 32px rgba(0,0,0,.35); background: var(--bg); }
+    .top { flex: none; height: 24px; display: flex; align-items: center; gap: 4px; padding: 0 4px 0 10px; background: var(--head); color: var(--fg-3); cursor: move; touch-action: none; user-select: none; }
+    .top span { flex: 1; }
+    .top button { width: 22px; height: 20px; border: 0; border-radius: 4px; background: none; color: var(--fg-2); font: 14px/1 system-ui; cursor: pointer; }
+    .top button:hover { background: var(--line-soft); color: var(--fg); }
     iframe { flex: 1; width: 100%; border: 0; color-scheme: normal; }
-  </style><div class="grip" title="끌어서 옮김"></div>`;
+    .pill { display: none; align-items: center; gap: 8px; height: 36px; padding: 0 12px 0 8px; border: 0; border-radius: 18px; background: var(--head); color: var(--fg); font-family: inherit; font-size: 13px; font-weight: 700; box-shadow: 0 4px 16px rgba(0,0,0,.35); cursor: pointer; touch-action: none; }
+    .pill i { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 4px; background: var(--primary); color: var(--on-color); }
+    .chip { padding: 2px 8px; border-radius: 10px; font-size: 11px; color: var(--on-color); background: var(--primary); }
+    .chip:empty { display: none; }
+    .chip.found { background: var(--ok); } .chip.done { background: var(--muted); } .chip.error { background: var(--err); }
+    .min .panel { display: none; } .min .pill { display: inline-flex; }
+  </style>
+  <div class="wrap"><div class="panel"><div class="top" title="끌어서 옮김"><span>⠿ 끌어서 옮기기</span><button class="fold" title="접기">–</button><button class="close" title="닫기">✕</button></div></div>
+  <button class="pill" title="펼치기"><i><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg></i>FDH<span class="chip"></span></button></div>`;
+  const wrap = root.querySelector(".wrap");
   const frame = document.createElement("iframe");
   frame.src = src;
-  root.append(frame);
+  root.querySelector(".panel").append(frame);
   document.documentElement.append(host);
 
+  // 위치·접힘 상태는 사이트별로 기억함
+  let state = { left: null, top: null, min: false };
+  const save = () => chrome.storage.local.get(KEY).then((o) => chrome.storage.local.set({ [KEY]: { ...(o[KEY] || {}), [site]: state } }));
   const place = (left, top) => {
     const x = Math.max(0, Math.min(left, innerWidth - host.offsetWidth));
     const y = Math.max(0, Math.min(top, innerHeight - 40));
     Object.assign(host.style, { left: `${x}px`, top: `${y}px`, right: "auto" });
+    state.left = x; state.top = y;
   };
-  chrome.storage.local.get("floating_pos").then(({ floating_pos: p }) => { if (p) place(p.left, p.top); });
+  const setMin = (on) => { state.min = on; wrap.classList.toggle("min", on); };
+  chrome.storage.local.get(KEY).then((o) => {
+    const p = o[KEY]?.[site];
+    if (!p) return;
+    setMin(!!p.min);
+    if (p.left != null) place(p.left, p.top);
+  });
+  addEventListener("resize", () => { if (state.left != null) place(state.left, state.top); });
 
-  const grip = root.querySelector(".grip");
-  grip.onpointerdown = (e) => {
-    const r = host.getBoundingClientRect();
-    const dx = e.clientX - r.left, dy = e.clientY - r.top;
-    grip.setPointerCapture(e.pointerId);
-    frame.style.pointerEvents = "none";
-    grip.onpointermove = (m) => place(m.clientX - dx, m.clientY - dy);
-    grip.onpointerup = () => {
-      grip.onpointermove = grip.onpointerup = null;
-      frame.style.pointerEvents = "";
-      const b = host.getBoundingClientRect();
-      chrome.storage.local.set({ floating_pos: { left: b.left, top: b.top } });
+  // 머리 막대나 알약을 끌어 옮김. 알약은 거의 안 움직였으면 펼침
+  const drag = (el, onClick) => {
+    el.onpointerdown = (e) => {
+      if (e.target.closest("button") && e.target.closest("button") !== el) return;
+      const r = host.getBoundingClientRect();
+      const dx = e.clientX - r.left, dy = e.clientY - r.top, sx = e.clientX, sy = e.clientY;
+      let moved = false;
+      el.setPointerCapture(e.pointerId);
+      frame.style.pointerEvents = "none";
+      el.onpointermove = (m) => { if (Math.abs(m.clientX - sx) + Math.abs(m.clientY - sy) > 4) moved = true; if (moved) place(m.clientX - dx, m.clientY - dy); };
+      el.onpointerup = () => {
+        el.onpointermove = el.onpointerup = null;
+        frame.style.pointerEvents = "";
+        if (moved) save(); else onClick?.();
+      };
     };
   };
+  drag(root.querySelector(".top"));
+  drag(root.querySelector(".pill"), () => { setMin(false); save(); });
+  root.querySelector(".fold").onclick = () => { setMin(true); save(); };
+  root.querySelector(".close").onclick = () => host.remove();
 
-  // 패널 안의 창 전환 버튼이 닫기를 요청함
+  // 동영상 전체 화면일 때는 숨김
+  const onFs = () => { host.style.display = document.fullscreenElement ? "none" : ""; };
+  document.addEventListener("fullscreenchange", onFs);
+
+  // 패널이 보내는 메시지: 닫기(창 전환), 알약에 보일 상태
+  const chip = root.querySelector(".chip");
   addEventListener("message", function onMsg(e) {
-    if (e.source !== frame.contentWindow || e.data?.fdh !== "close") return;
-    removeEventListener("message", onMsg);
-    host.remove();
+    if (e.source !== frame.contentWindow) return;
+    if (e.data?.fdh === "status") { chip.className = `chip ${e.data.kind || ""}`; chip.textContent = e.data.text || ""; }
+    if (e.data?.fdh === "close") { removeEventListener("message", onMsg); document.removeEventListener("fullscreenchange", onFs); host.remove(); }
   });
 }

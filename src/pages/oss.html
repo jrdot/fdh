@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>FDH 오픈소스 고지</title>
+<link rel="stylesheet" href="../ui/tokens.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main style="max-width:960px">
+  <div class="head"><h1>오픈소스 고지</h1><small id="ver"></small></div>
+  <p class="dim" style="margin:0">FDH는 HLS로 받은 MPEG-TS를 다시 인코딩하지 않고 MP4·MKV·MOV로 옮길 때 아래 오픈소스를 씀. 수정하지 않은 원본 소스로 필요한 기능만 골라 빌드함.</p>
+  <div class="card">
+    <table>
+      <thead><tr><th style="width:200px">구성 요소</th><th style="width:120px">버전</th><th style="width:220px">라이선스</th><th>소스</th></tr></thead>
+      <tbody>
+        <tr><td class="b">libav.js</td><td>6.11.9.0.2</td><td>libav.js 저장소 라이선스 따름</td><td><a href="https://github.com/Yahweasel/libav.js" target="_blank" rel="noopener">github.com/Yahweasel/libav.js</a></td></tr>
+        <tr><td class="b">FFmpeg</td><td>libav.js 6.11.9.0.2 빌드 기준</td><td>LGPL-2.1</td><td><a href="https://ffmpeg.org/download.html" target="_blank" rel="noopener">ffmpeg.org/download.html</a></td></tr>
+        <tr><td class="b">Emscripten · musl</td><td>emcc 7.0.3</td><td>MIT</td><td><a href="https://github.com/emscripten-core/emscripten" target="_blank" rel="noopener">github.com/emscripten-core/emscripten</a></td></tr>
+      </tbody>
+    </table>
+    <div class="foot">빌드 구성: avformat, avcodec, demuxer-mpegts, muxer-mp4, muxer-matroska, parser(h264·hevc·aac·mpegaudio·ac3), decoder(aac·mp3), bsf(aac_adtstoasc·extract_extradata)</div>
+  </div>
+  <div class="card" style="padding:16px">
+    <b style="display:block;margin-bottom:8px">라이선스 원문</b>
+    <pre id="text" class="dim" style="margin:0;max-height:480px;overflow:auto;font:12px/1.6 Consolas, monospace;white-space:pre-wrap"></pre>
+  </div>
+</main>
+<script type="module" src="oss.js"></script>
+</body>
+</html>

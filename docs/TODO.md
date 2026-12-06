@@ -47,14 +47,14 @@
 - [ ] 섬네일 수집 (페이지 poster/og:image 등)
 - [x] 상태 표시: `chrome.action` 배지·아이콘(우선순위 `src/lib/status.js`), `chrome.notifications`(완료·실패·중복)
 - [x] 단축키: `chrome.commands` 3종 (앱 열기·닫기, 로그, 받기)
-- [ ] 패널 형태: popup / `chrome.windows` / `chrome.sidePanel` / 페이지 안 플로팅 패널(content script) / 전체 탭 관리 화면
+- [x] 패널 형태: popup / `chrome.windows` / `chrome.sidePanel` / 페이지 안 플로팅 패널(끌기·접기 알약·사이트별 위치 저장) / 전체 탭 관리 화면(`src/pages/tabs.html`)
 - [x] 설정 페이지(options page) — 시안 구성 적용(화면·다운로드·알림·단축키·파일목록·정보). 스마트 네이밍은 자리만 있음
 - [ ] SmartNaming: 템플릿·선택자·바꾸기 규칙·최대 길이, TOML 가져오기·내보내기, 미리보기
 - [x] 앱 아이콘 파일 — 16/32/48 평면, 128/512 3D(사용자 제공). 회색 툴바 아이콘은 PNG에서 생성
-- [ ] 로그·파일목록 페이지 새 디자인 적용
-- [?] 파일목록 업로드 양식 받기(빈 양식·예시 양식 .csv) — Penpot 시안 검토 대기
+- [x] 로그·파일목록 페이지 새 디자인 적용(공통 틀 `src/pages/app.css`·`shell.js`)
+- [x] 파일목록 업로드 양식 받기(빈 양식·예시 양식 .csv)
 - [x] 감지 카드 암호화 방식 표시(master는 variant playlist를 읽어 길이·암호화 채움), 용량 "약" 삭제
-- [ ] OSS 라이선스 고지 화면
+- [x] OSS 라이선스 고지 화면(`src/pages/oss.html`, 원문은 libav 파일 머리말에서 읽음)
 
 ## 4. 2차
 - [ ] DASH

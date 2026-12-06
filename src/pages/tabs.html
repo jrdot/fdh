@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>FDH 전체 탭</title>
+<link rel="stylesheet" href="../ui/tokens.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main>
+  <div class="head"><h1>전체 탭</h1><small id="summary"></small></div>
+  <div id="msg" class="banner" hidden><span></span><button class="ib" title="닫기"></button></div>
+  <div class="row">
+    <div id="scope" class="seg"><button data-v="found" class="on">감지 있는 탭만</button><button data-v="all">모든 탭</button></div>
+    <select id="win" class="in" style="width:140px"></select>
+    <input id="q" class="in" type="search" placeholder="탭·영상 검색" style="width:240px">
+    <span class="grow"></span>
+    <button id="fold" class="btn">모두 접기</button>
+    <button id="getSel" class="btn primary" disabled></button>
+  </div>
+  <div class="split">
+    <div>
+      <div id="groups" class="groups"></div>
+      <p id="hiddenNote" class="note"></p>
+    </div>
+    <aside>
+      <div class="card side">
+        <div class="side-head"><b>작업</b><small id="jobSum" class="dim"></small><span class="grow"></span><a id="toLog" class="ib" href="log.html" title="로그 보기"></a></div>
+        <div id="jobs"></div>
+      </div>
+      <div class="help">
+        <b>동작</b>
+        <ul>
+          <li>탭 머리를 누르면 해당 탭으로 전환</li>
+          <li>탭을 닫아도 진행 중 작업은 계속됨</li>
+          <li>여러 탭 항목을 골라 한 번에 받기</li>
+          <li>중복 항목은 빨간 줄로 표시하며, 그래도 받기로 받을 수 있음</li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+</main>
+<script type="module" src="tabs.js"></script>
+</body>
+</html>

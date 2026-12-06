@@ -3,33 +3,39 @@
 <head>
 <meta charset="utf-8">
 <title>FDH 로그</title>
-<link rel="stylesheet" href="common.css">
+<link rel="stylesheet" href="../ui/tokens.css">
+<link rel="stylesheet" href="../ui/badges.css">
+<link rel="stylesheet" href="app.css">
 </head>
 <body>
-<div class="bar">
-  <strong>로그</strong>
-  <select id="view">
-    <option value="jobs">작업별(최신 상태)</option>
-    <option value="events">이벤트 전체</option>
-  </select>
-  <label>날짜 <input id="from" type="date"> ~ <input id="to" type="date"></label>
-  <select id="status"><option value="">전체 상태</option><option value="__unfinished">미완료 전체</option></select>
-  <select id="site"><option value="">전체 사이트</option></select>
-  <input id="q" type="search" placeholder="텍스트 검색" size="20">
-  <button id="resume" disabled>이어 받기</button>
-  <button id="restart" disabled>다시 받기</button>
-  <span class="grow"></span>
-  <button id="colbtn">컬럼</button>
-  <button id="csv">CSV</button>
-  <button id="json">JSON</button>
-  <button id="clear">로그 삭제</button>
-  <span id="count"></span>
-  <div id="cols" class="cols"></div>
-</div>
-<div class="wrap">
-  <p id="msg" class="muted"></p>
-  <table><thead><tr id="head"></tr></thead><tbody id="body"></tbody></table>
-</div>
+<main>
+  <div class="head"><h1>로그</h1><small id="summary"></small></div>
+  <div id="msg" class="banner" hidden><span></span><button class="ib" title="닫기"></button></div>
+  <div class="row">
+    <div id="view" class="seg"><button data-v="jobs" class="on">작업별</button><button data-v="events">이벤트 전체</button></div>
+    <label class="in date"><input id="from" type="date"> ~ <input id="to" type="date"></label>
+    <select id="status" class="in" style="width:140px"></select>
+    <select id="site" class="in" style="width:160px"></select>
+    <input id="q" class="in" type="search" placeholder="파일명·영상코드·URL 검색" style="width:260px">
+    <span class="grow"></span>
+    <span id="count" class="dim"></span>
+  </div>
+  <div class="row">
+    <span id="selCount" class="sel-count"></span>
+    <button id="resume" class="btn primary" disabled></button>
+    <button id="restart" class="btn" disabled></button>
+    <span class="grow"></span>
+    <button id="colbtn" class="btn"></button>
+    <button id="csv" class="btn">CSV</button>
+    <button id="json" class="btn">JSON</button>
+    <button id="clear" class="btn danger"></button>
+    <div id="cols" class="pop" hidden></div>
+  </div>
+  <div class="card">
+    <table><thead><tr id="head"></tr></thead><tbody id="body"></tbody></table>
+    <div class="foot"><span id="range"></span><span>·</span><span>행을 누르면 숨긴 컬럼까지 상세 보기</span></div>
+  </div>
+</main>
 <script type="module" src="log.js"></script>
 </body>
 </html>
