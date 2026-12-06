@@ -14,10 +14,11 @@ Penpot 시안(파일 "FDH", 페이지 "FDH 패널 시안")과 코드(`src/ui/tok
 | 1 | 토큰 정의·Penpot 등록 | 완료 | [01-tokens.md](reports/01-tokens.md) |
 | 2 | 시안에 토큰 적용(색·글자·모서리) | 완료 | [02-apply-design.md](reports/02-apply-design.md) |
 | 3 | 코드 토큰 정리 | 완료 | [03-code-tokens.md](reports/03-code-tokens.md) |
-| 4 | 컴포넌트 정의 | 대기 | — |
+| 4 | 컴포넌트 정의 | 완료 | [04-components.md](reports/04-components.md) |
 | 5 | 시안 반복 요소를 컴포넌트 인스턴스로 교체 | 대기 | — |
 
 ## 문서
 - [tokens.md](tokens.md): 토큰 목록과 이름 규칙
+- [components.md](components.md): 컴포넌트 목록과 규칙
 - [EVENTS.md](EVENTS.md): 이슈·처리 과정·권장안 적용 결정 기록
 - `reports/`: 단계별 보고서
