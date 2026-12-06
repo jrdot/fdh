@@ -16,6 +16,7 @@ Penpot 시안(파일 "FDH", 페이지 "FDH 패널 시안")과 코드(`src/ui/tok
 | 3 | 코드 토큰 정리 | 완료 | [03-code-tokens.md](reports/03-code-tokens.md) |
 | 4 | 컴포넌트 정의 | 완료 | [04-components.md](reports/04-components.md) |
 | 5 | 시안 반복 요소를 컴포넌트 인스턴스로 교체 | 완료 | [05-instances.md](reports/05-instances.md) |
+| 라이트 | 라이트 토큰 세트·테마, 라이트 시안 보드, 코드 라이트 값 | 완료 | [06-light.md](reports/06-light.md) |
 
 ## 문서
 - [tokens.md](tokens.md): 토큰 목록과 이름 규칙

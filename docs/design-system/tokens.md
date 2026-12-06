@@ -1,6 +1,6 @@
 # 디자인 토큰
 
-원본: [tokens.json](tokens.json). Penpot에는 같은 이름으로 등록됨(세트 `core`·`dark`, 테마 그룹 `모드` / `다크`).
+원본: [tokens.json](tokens.json). Penpot에는 같은 이름으로 등록됨(세트 `core`·`dark`·`light`, 테마 그룹 `모드` / `다크`·`라이트`).
 
 ## 구조
 
@@ -8,22 +8,22 @@
 |---|---|---|---|
 | 팔레트 | core | `palette.<hex>` 원색 62개 + 반투명 4개(`palette.<hex>-a<투명도%>`). 시안·코드에 쓰인 색 전부 | 아니오 |
 | 공통 | core | 뱃지 색, 글꼴, 글자 역할, 모서리, 선 두께, 간격 | 아니오 |
-| 의미 | dark (라이트는 `light` 세트 예정) | 화면 역할 이름. 값은 팔레트 참조 | 예 |
+| 의미 | dark · light | 화면 역할 이름. 두 세트의 이름이 같고 값만 다름. 값은 팔레트 참조 | 예 |
 
 - 시안에는 의미 토큰을 우선 적용하고, 의미가 없는 색(브라우저 목업 등)만 팔레트 토큰을 씀
 - 의미 토큰 이름 = `tokens.css`의 CSS 변수 이름(`bg` ↔ `--bg`)
 
-## 의미 토큰 (dark)
+## 의미 토큰 (dark · light 공통 이름)
 
 | 분류 | 토큰 |
 |---|---|
-| 바탕 | `bg` `card` `side` `head` `input` `selected` `fn-box` `thumb` `thumb-2` |
-| 글자·아이콘 | `fg` `fg-2` `fg-3` `disabled` `pill` `pill-fg` `on-color`(색 바탕 위 흰 글자·아이콘, 라이트에서도 흰색) |
+| 바탕 | `bg` `card` `side` `head` `input` `selected` `fn-box` `thumb` `thumb-2`(영상 자리) `track`(진행 막대 바탕·칩) `info-bg`(알림 배너·다운로드 칩) |
+| 글자·아이콘 | `fg` `fg-2` `fg-3` `disabled` `pill` `pill-fg` `info-fg` `on-color`(색 바탕 위 흰 글자·아이콘, 라이트에서도 흰색) |
 | 선 | `line` `line-soft` |
 | 의미 색 | `primary` `primary-muted` `primary-pressed` `danger` `resume` `folder` `dup` `dup-fg` |
 | 기능 버튼 | `fn-box` `fn-folder` `fn-pause` (삭제=`danger`, 다시 받기=`primary`, 이어 받기=`resume`) |
 | 진행 바 | `bar` `bar-track` `bar-fail` `bar-fail-track` `bar-pause` `bar-pause-track` `bar-done` `bar-done-track` |
-| 반투명 | `dup-overlay`(중복 카드 빨강 25%) `dur-bg`(재생시간 검정 75%) `row-progress` `row-progress-pause`(로그 행 진행 25%) |
+| 반투명 | `dup-overlay`(중복 카드 빨강, 다크 25%·라이트 30%) `dur-bg`(재생시간 검정 75%) `row-progress` `row-progress-pause`(로그 행 진행 25%) |
 
 ## 공통 토큰 (core)
 

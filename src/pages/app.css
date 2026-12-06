@@ -29,7 +29,7 @@ main { padding: 28px 32px 40px; display: flex; flex-direction: column; gap: 16px
 .in::placeholder { color: var(--fg-3); }
 select.in { appearance: none; padding-right: 26px; background: var(--card) url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="8" height="5"><path d="M0 0h8L4 5z" fill="%23b4b4bc"/></svg>') no-repeat right 10px center; }
 .in.date { display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; }
-.in.date input { border: 0; background: none; color: var(--fg); color-scheme: dark; }
+.in.date input { border: 0; background: none; color: var(--fg); }
 .seg { display: inline-flex; padding: 2px; border: 1px solid var(--line); border-radius: 4px; background: var(--card); }
 .seg button { height: 27px; padding: 0 12px; border: 0; border-radius: 3px; background: none; color: var(--fg-2); }
 .seg button.on { background: var(--primary); color: var(--on-color); font-weight: 500; }
@@ -71,7 +71,7 @@ td .prog.pause { background: var(--row-progress-pause); }
 
 /* 진행 칸: 작은 막대 + % */
 .mini { display: flex; align-items: center; gap: 8px; color: var(--fg-2); font-size: 12px; }
-.mini i { position: relative; width: 72px; height: 6px; border-radius: 3px; background: var(--thumb); overflow: hidden; }
+.mini i { position: relative; width: 72px; height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; }
 .mini i b { position: absolute; inset: 0 auto 0 0; background: var(--bar); }
 
 /* 작업 상태 뱃지: 흰 바탕 + 상태별 테두리 */
@@ -84,7 +84,7 @@ td .prog.pause { background: var(--row-progress-pause); }
 .st.cancelled { color: var(--badge-muted); }
 
 /* 칩 */
-.chip { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 10px; background: var(--thumb); color: var(--fg-2); font-size: 11px; }
+.chip { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 10px; background: var(--track); color: var(--fg-2); font-size: 11px; }
 .chip.info { background: var(--info-bg); color: var(--info-fg); }
 
 /* 컬럼 메뉴 */
@@ -122,7 +122,7 @@ td .prog.pause { background: var(--row-progress-pause); }
 .gcount { display: flex; align-items: center; gap: 8px; color: var(--fg-2); font-size: 12px; white-space: nowrap; }
 .item { display: flex; align-items: center; gap: 12px; min-height: 57px; padding: 8px 16px; border-top: 1px solid var(--line); }
 .item.sel { background: var(--selected); }
-.item.dup { background: var(--badge-err-bg); }
+.item.dup { background: var(--dup-overlay); }
 .item .it { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .item .it b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .item .it small { color: var(--fg-3); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -143,7 +143,7 @@ aside { display: flex; flex-direction: column; gap: 16px; }
 .job .jt { display: flex; align-items: center; gap: 8px; }
 .job .jt b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .job small { color: var(--fg-3); font-size: 11px; }
-.job .jbar { height: 6px; margin: 4px 0; border-radius: 3px; background: var(--thumb); overflow: hidden; }
+.job .jbar { height: 6px; margin: 4px 0; border-radius: 3px; background: var(--track); overflow: hidden; }
 .job .jbar i { display: block; height: 100%; background: var(--bar); }
 .job .ji { color: var(--fg-2); font-size: 11px; }
 .job .ji.err { color: var(--danger); }

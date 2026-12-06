@@ -1,14 +1,13 @@
 /* 디자인 토큰. 이름·값은 docs/design-system/tokens.json(Penpot 토큰과 같음)을 따름
-   html[data-theme]가 없으면 시스템 설정을 따름 */
+   html[data-theme]가 없으면 시스템 설정을 따름. card-line은 코드 전용(라이트 카드 테두리) */
 :root, html[data-theme="dark"] {
   --bg: #2B2B31;
   --card: #1F1F24;
-  --card-line: transparent;
   --side: #232328;
+  --head: #26262C;
   --selected: #2F3B52;
   --line: #4A4A52;
   --line-soft: #2F2F36;
-  --head: #26262C;
   --fg: #FFFFFF;
   --fg-2: #B4B4BC;
   --fg-3: #7A7A84;
@@ -20,7 +19,6 @@
   --primary: #0176F9;
   --primary-muted: #3F5BBF;
   --primary-pressed: #004EC2;
-  --on-color: #FFFFFF;
   --folder: #FFAA00;
   --fn-box: #34343C;
   --fn-folder: #CE30E0;
@@ -44,6 +42,9 @@
   --row-progress-pause: #FFAA0040;
   --info-bg: #1B2A44;
   --info-fg: #8DB6FB;
+  --on-color: #FFFFFF;
+  --track: #3A3A42;
+  --card-line: transparent;
   color-scheme: dark;
 }
 
@@ -63,12 +64,11 @@
 html[data-theme="light"] {
   --bg: #F7F7FB;
   --card: #FFFFFF;
-  --card-line: #E5E5EC;
   --side: #FFFFFF;
+  --head: #F7F7FB;
   --selected: #E6F1FE;
   --line: #E5E5EC;
   --line-soft: #F0F0F6;
-  --head: #F7F7FB;
   --fg: #111111;
   --fg-2: #505050;
   --fg-3: #999999;
@@ -77,12 +77,35 @@ html[data-theme="light"] {
   --pill-fg: #111111;
   --danger: #DC0000;
   --resume: #04B014;
+  --primary: #0176F9;
+  --primary-muted: #3F5BBF;
+  --primary-pressed: #004EC2;
+  --folder: #FFAA00;
+  --fn-box: #F1F1F5;
+  --fn-folder: #CE30E0;
+  --fn-pause: #FFAA00;
+  --dup: #FF0000;
   --dup-fg: #DC0000;
+  --bar: #0176F9;
+  --bar-track: #8DB6FB;
+  --bar-fail: #FF4D4D;
+  --bar-fail-track: #F3A3A3;
+  --bar-pause: #FFAA00;
+  --bar-pause-track: #FFDD99;
+  --bar-done: #8A8A92;
+  --bar-done-track: #C9C9CF;
   --input: #FFFFFF;
-  --thumb: #D9D9DE;
-  --thumb-2: #B9B9C2;
-  --info-bg: #E5EEFF;
-  --info-fg: #0176F9;
+  --thumb: #3A3A42;
+  --thumb-2: #22222A;
+  --dup-overlay: #FF00004D;
+  --dur-bg: #000000BF;
+  --row-progress: #0176F940;
+  --row-progress-pause: #FFAA0040;
+  --info-bg: #D6E8FF;
+  --info-fg: #0060D0;
+  --on-color: #FFFFFF;
+  --track: #EDEDF2;
+  --card-line: #E5E5EC;
   color-scheme: light;
 }
 
@@ -90,12 +113,11 @@ html[data-theme="light"] {
   html:not([data-theme]) {
     --bg: #F7F7FB;
     --card: #FFFFFF;
-    --card-line: #E5E5EC;
     --side: #FFFFFF;
+    --head: #F7F7FB;
     --selected: #E6F1FE;
     --line: #E5E5EC;
     --line-soft: #F0F0F6;
-    --head: #F7F7FB;
     --fg: #111111;
     --fg-2: #505050;
     --fg-3: #999999;
@@ -104,12 +126,35 @@ html[data-theme="light"] {
     --pill-fg: #111111;
     --danger: #DC0000;
     --resume: #04B014;
+    --primary: #0176F9;
+    --primary-muted: #3F5BBF;
+    --primary-pressed: #004EC2;
+    --folder: #FFAA00;
+    --fn-box: #F1F1F5;
+    --fn-folder: #CE30E0;
+    --fn-pause: #FFAA00;
+    --dup: #FF0000;
     --dup-fg: #DC0000;
+    --bar: #0176F9;
+    --bar-track: #8DB6FB;
+    --bar-fail: #FF4D4D;
+    --bar-fail-track: #F3A3A3;
+    --bar-pause: #FFAA00;
+    --bar-pause-track: #FFDD99;
+    --bar-done: #8A8A92;
+    --bar-done-track: #C9C9CF;
     --input: #FFFFFF;
-    --thumb: #D9D9DE;
-  --thumb-2: #B9B9C2;
-  --info-bg: #E5EEFF;
-  --info-fg: #0176F9;
+    --thumb: #3A3A42;
+    --thumb-2: #22222A;
+    --dup-overlay: #FF00004D;
+    --dur-bg: #000000BF;
+    --row-progress: #0176F940;
+    --row-progress-pause: #FFAA0040;
+    --info-bg: #D6E8FF;
+    --info-fg: #0060D0;
+    --on-color: #FFFFFF;
+    --track: #EDEDF2;
+    --card-line: #E5E5EC;
     color-scheme: light;
   }
 }

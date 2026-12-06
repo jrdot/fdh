@@ -13,8 +13,8 @@
   - 로그 컬럼 숨김 저장 키를 `log_hidden_cols_v2`로 바꿔 시안 기본 컬럼 9개가 보이게 함
   - 토큰 추가: `info-bg`·`info-fg`(배너·다운로드 칩). 라이트 값은 임시
 - 스마트 네이밍: 설정 키 `naming_template`·`naming_max_len`·`naming_doc_first`·`naming_rules`. 이름은 서비스 워커 `naming:suggest`가 탭에 `pageInfo`를 주입해 만듦(영상 제목 = og:title·twitter:title, 문서 제목 = document.title). 패널·전체 탭·받기 단축키가 이 이름을 씀. 규칙은 위에서부터 첫 일치, 표에서 끌어서 순서 바꿈
-- 다음 할 일
-  1. 테스트 후 라이트 시안 반영·검토
+- 라이트 테마(12-06): 토큰 `light` 세트·Penpot 테마 `모드/라이트`, 라이트 보드 7개(다크 복제 + 라이트 값, 토큰 연결 없음), 이전 라이트 시안은 `라이트 테마(이전 시안)` 보드에 보관. 상세는 docs/design-system/reports/06-light.md
+- 다음 할 일: 사용자 검토(라이트 시안·EVENTS E24~E29)
 
 ## 사용자 결정 기록
 | 일자 | 결정 |
