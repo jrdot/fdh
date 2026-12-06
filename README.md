@@ -48,6 +48,18 @@ node tools/hls-test-server.js   # 로컬 HLS 테스트 서버 http://localhost:8
 node tools/e2e.js               # Playwright Chromium E2E
 ```
 
+## 디자인 시스템
+
+시안(Penpot)과 코드가 같은 토큰 이름을 씀. 원본은 [docs/design-system/tokens.json](docs/design-system/tokens.json).
+
+| 단계 | 내용 | 상태 |
+|---|---|---|
+| 1 | 토큰 정의·Penpot 등록 | 완료 |
+| 2 | 시안에 토큰 적용 | 대기 |
+| 3 | 코드 토큰 정리 | 대기 |
+| 4 | 컴포넌트 정의 | 대기 |
+| 5 | 시안 반복 요소 컴포넌트 교체 | 대기 |
+
 ## 문서
 
 | 문서 | 내용 |
@@ -56,6 +68,7 @@ node tools/e2e.js               # Playwright Chromium E2E
 | [docs/TODO.md](docs/TODO.md) | 단계별 작업 체크리스트 |
 | [docs/HANDOFF.md](docs/HANDOFF.md) | 세션 인계: 현재 상태, 결정, 디자인, 이슈 (에이전트용) |
 | [docs/LOGBOOK.md](docs/LOGBOOK.md) | 진행 기록 (사용자용) |
+| [docs/design-system/](docs/design-system/README.md) | 디자인 시스템: 토큰·컴포넌트 정의, 단계별 보고서, 이벤트 로그 |
 | [docs/design.md](docs/design.md) | 1차 설계 |
 | [docs/handoff-from-vdh-analysis.md](docs/handoff-from-vdh-analysis.md) | VDH 분석 인계 원문, 참조 원칙 |
 
