@@ -18,7 +18,7 @@
 | 분류 | 토큰 |
 |---|---|
 | 바탕 | `bg` `card` `side` `head` `input` `selected` `fn-box` `thumb` `thumb-2` |
-| 글자·아이콘 | `fg` `fg-2` `fg-3` `disabled` `pill` `pill-fg` |
+| 글자·아이콘 | `fg` `fg-2` `fg-3` `disabled` `pill` `pill-fg` `on-color`(색 바탕 위 흰 글자·아이콘, 라이트에서도 흰색) |
 | 선 | `line` `line-soft` |
 | 의미 색 | `primary` `primary-muted` `primary-pressed` `danger` `resume` `folder` `dup` `dup-fg` |
 | 기능 버튼 | `fn-box` `fn-folder` `fn-pause` (삭제=`danger`, 다시 받기=`primary`, 이어 받기=`resume`) |

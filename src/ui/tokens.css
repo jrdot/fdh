@@ -1,4 +1,4 @@
-/* 디자인 토큰. 값은 Penpot 다크·라이트 패널 시안의 색 대응표(docs/HANDOFF.md)를 따름
+/* 디자인 토큰. 이름·값은 docs/design-system/tokens.json(Penpot 토큰과 같음)을 따름
    html[data-theme]가 없으면 시스템 설정을 따름 */
 :root, html[data-theme="dark"] {
   --bg: #2B2B31;
@@ -19,15 +19,18 @@
   --resume: #2FC15A;
   --primary: #0176F9;
   --primary-muted: #3F5BBF;
+  --primary-pressed: #004EC2;
+  --on-color: #FFFFFF;
   --folder: #FFAA00;
   --fn-box: #34343C;
   --fn-folder: #CE30E0;
   --fn-pause: #FFAA00;
   --dup: #FF0000;
   --dup-fg: #FF8A8A;
+  --bar: #0176F9;
   --bar-track: #8DB6FB;
   --bar-fail: #FF4D4D;
-  --bar-fail-track: #F4A3A3;
+  --bar-fail-track: #F3A3A3;
   --bar-pause: #FFAA00;
   --bar-pause-track: #FFDD99;
   --bar-done: #8A8A92;
@@ -35,7 +38,24 @@
   --input: #2B2B31;
   --thumb: #3A3A42;
   --thumb-2: #22222A;
+  --dup-overlay: #FF000040;
+  --dur-bg: #000000BF;
+  --row-progress: #0176F940;
+  --row-progress-pause: #FFAA0040;
   color-scheme: dark;
+}
+
+/* 뱃지: 테마와 무관 */
+:root {
+  --badge-ok: #04B014;
+  --badge-err: #DC0000;
+  --badge-err-bg: #57171B;
+  --badge-fg: #505050;
+  --badge-muted: #767676;
+  --badge-bg: #FFFFFF;
+  --badge-gray: #F1F1F5;
+  --badge-line: #E5E5EC;
+  --badge-strong: #111111;
 }
 
 html[data-theme="light"] {

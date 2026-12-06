@@ -38,7 +38,7 @@ input[type=text] { width: 220px; }
 /* 세그먼트 */
 .seg { display: inline-flex; padding: 2px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
 .seg button { height: 28px; padding: 0 12px; border: 0; border-radius: 4px; background: none; color: var(--fg-2); cursor: pointer; }
-.seg button.on { background: var(--primary); color: #fff; font-weight: 700; }
+.seg button.on { background: var(--primary); color: var(--on-color); font-weight: 700; }
 
 /* 패널 형태 카드 */
 .forms { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 12px; }
@@ -51,7 +51,7 @@ input[type=text] { width: 220px; }
 .pv::before { content: ""; position: absolute; inset: 0 0 auto; height: 12px; background: var(--fg-3); opacity: .4; border-radius: 4px 4px 0 0; }
 .pv::after { content: ""; position: absolute; background: var(--primary); }
 .pv.popup::after { right: 14px; top: 16px; width: 36px; height: 52px; }
-.pv.window::after { left: 30%; top: 26px; width: 40%; height: 42px; outline: 2px solid #fff; outline-offset: -2px; }
+.pv.window::after { left: 30%; top: 26px; width: 40%; height: 42px; outline: 2px solid var(--on-color); outline-offset: -2px; }
 .pv.sidebar::after { right: 0; top: 12px; width: 38%; bottom: 0; }
 .pv.floating::after { right: 10px; bottom: 8px; width: 28%; height: 44px; border-radius: 4px; }
 
@@ -59,7 +59,7 @@ input[type=text] { width: 220px; }
 .sw { position: relative; width: 36px; height: 20px; flex: none; }
 .sw input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
 .sw i { position: absolute; inset: 0; border-radius: 10px; background: var(--disabled); transition: background .15s; pointer-events: none; }
-.sw i::after { content: ""; position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.sw i::after { content: ""; position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--on-color); transition: transform .15s; }
 .sw input:checked + i { background: var(--primary); }
 .sw input:checked + i::after { transform: translateX(16px); }
 

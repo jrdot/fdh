@@ -1,12 +1,12 @@
-/* 상태 뱃지(패널 상태). Penpot "상태 뱃지 세트" 기준 */
-.badge { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 6px; border-radius: 4px; font-size: 11px; font-weight: 700; background: #FFFFFF; color: #111111; border: 1px solid var(--line); }
+/* 상태 뱃지(패널 상태). Penpot "상태 뱃지 세트" 기준, 색은 badge 토큰 */
+.badge { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 6px; border-radius: 4px; font-size: 11px; font-weight: 700; background: var(--badge-bg); color: var(--badge-strong); border: 1px solid var(--line); }
 .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.badge.found { border-color: #04B014; } .badge.found::before { background: #04B014; }
+.badge.found { border-color: var(--badge-ok); } .badge.found::before { background: var(--badge-ok); }
 .badge.scanning { border-color: var(--primary); } .badge.scanning::before { background: var(--primary); animation: blink 1s infinite; }
-.badge.none { background: #F1F1F5; color: #505050; border-color: #E5E5EC; } .badge.none::before { background: #767676; }
-.badge.dup { background: #57171B; color: #FFFFFF; border-color: #57171B; } .badge.dup::before { display: none; }
+.badge.none { background: var(--badge-gray); color: var(--badge-fg); border-color: var(--badge-line); } .badge.none::before { background: var(--badge-muted); }
+.badge.dup { background: var(--badge-err-bg); color: var(--on-color); border-color: var(--badge-err-bg); } .badge.dup::before { display: none; }
 @keyframes blink { 50% { opacity: .2; } }
 
-.badge.downloading { background: var(--primary); color: #FFFFFF; border-color: var(--primary); } .badge.downloading::before { background: #FFFFFF; }
-.badge.completed { background: #767676; color: #FFFFFF; border-color: #767676; } .badge.completed::before { background: #FFFFFF; }
-.badge.error { background: #DC0000; color: #FFFFFF; border-color: #DC0000; } .badge.error::before { background: #FFFFFF; }
+.badge.downloading { background: var(--primary); color: var(--on-color); border-color: var(--primary); } .badge.downloading::before { background: var(--on-color); }
+.badge.completed { background: var(--badge-muted); color: var(--on-color); border-color: var(--badge-muted); } .badge.completed::before { background: var(--on-color); }
+.badge.error { background: var(--badge-err); color: var(--on-color); border-color: var(--badge-err); } .badge.error::before { background: var(--on-color); }
