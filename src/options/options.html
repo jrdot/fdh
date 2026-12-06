@@ -90,7 +90,22 @@
   <section id="naming">
     <h2>스마트 네이밍</h2>
     <p class="desc">사이트별 규칙으로 파일명을 자동으로 만듦. 패널에서 파일명을 고치면 그 값이 우선함.</p>
-    <div class="card"><div class="item"><div class="t"><small class="todo">다음 단계에서 구현함(기본 템플릿, 최대 길이, 사이트 규칙, TOML 가져오기·내보내기). 지금은 탭 제목을 파일명으로 씀.</small></div></div></div>
+    <div class="card">
+      <div class="item"><div class="t"><b>기본 템플릿</b><small>맞는 규칙이 없을 때 쓰는 형식.</small></div><input type="text" data-key="naming_template" placeholder="%title"></div>
+      <div class="item"><div class="t"><b>최대 길이</b><small>확장자를 뺀 파일명 글자 수. 넘으면 뒤를 자름.</small></div><input type="text" data-key="naming_max_len" data-num class="num" inputmode="numeric"></div>
+      <div class="item"><div class="t"><b>문서 제목 우선</b><small>페이지 제목을 영상 제목보다 먼저 씀.</small></div><label class="sw"><input type="checkbox" data-key="naming_doc_first"><i></i></label></div>
+      <div class="item col">
+        <div class="rhead"><b>사이트 규칙</b><span class="grow"></span>
+          <button id="tomlIn" class="btn">TOML 가져오기</button><button id="tomlOut" class="btn">내보내기</button><button id="ruleAdd" class="btn primary">+ 규칙 추가</button>
+          <input id="tomlFile" type="file" accept=".toml,text/plain" hidden></div>
+        <div class="rtable"><table>
+          <thead><tr><th>사이트(URL 패턴)</th><th>템플릿</th><th>선택자(CSS)</th><th>길이</th><th></th></tr></thead>
+          <tbody id="ruleRows"></tbody>
+        </table></div>
+        <div class="vars">변수 <span class="chip">%title</span><span class="chip">%hostname</span><span class="chip">%selector</span> <small>· 바꾸기 규칙(정규식 from → to)은 규칙 편집에서 설정 · 위에 있는 규칙이 먼저 적용됨</small></div>
+        <div class="preview" id="namingPreview"></div>
+      </div>
+    </div>
   </section>
 
   <section id="files">
@@ -115,6 +130,26 @@
     </div>
   </section>
 </main>
+<dialog id="ruleDlg">
+  <form method="dialog" id="ruleForm">
+    <div class="dhead"><b>사이트 규칙 편집</b><button class="xbtn" value="cancel" title="닫기" formnovalidate></button></div>
+    <div class="dbody">
+      <label class="f"><b>사이트(URL 패턴)</b><input type="text" name="site" required autofocus placeholder="*.example.com"><small>* 는 아무 글자. 여러 규칙이 맞으면 위에 있는 규칙이 먼저 적용됨.</small></label>
+      <label class="f"><b>파일명 템플릿</b><input type="text" name="template" placeholder="%title"></label>
+      <div class="vars" id="dlgVars"><span class="chip" data-v="%title">%title</span><span class="chip" data-v="%hostname">%hostname</span><span class="chip" data-v="%selector">%selector</span> <small>눌러서 넣기</small></div>
+      <div class="f2">
+        <label class="f"><b>선택자(CSS)</b><input type="text" name="selector" placeholder=".video-code"><small>%selector 자리에 들어갈 요소</small></label>
+        <label class="f"><b>최대 길이</b><input type="text" name="max_len" inputmode="numeric" class="num"><small id="dlgLenHint">비우면 기본값</small></label>
+      </div>
+      <label class="tg"><span class="sw"><input type="checkbox" name="doc_first"><i></i></span>이 사이트는 문서 제목을 영상 제목보다 먼저 씀</label>
+      <div class="f"><b>바꾸기 규칙</b><small>파일명을 만든 뒤 위에서부터 차례로 적용. 정규식과 $1 같은 그룹 참조를 쓸 수 있음.</small></div>
+      <div id="repRows" class="reps"></div>
+      <button type="button" id="repAdd" class="link">+ 바꾸기 추가</button>
+      <div class="preview" id="dlgPreview"></div>
+    </div>
+    <div class="dfoot"><button class="btn" value="cancel" formnovalidate>취소</button><button class="btn primary" value="save" id="dlgSave">저장</button></div>
+  </form>
+</dialog>
 <script type="module" src="options.js"></script>
 </body>
 </html>

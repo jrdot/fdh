@@ -27,7 +27,9 @@ const base = (u) => { try { return decodeURIComponent(new URL(u).pathname.split(
 const keyOf = (t, e) => `${t.id}|${e.id}`;
 
 // 항목 이름: 탭의 첫 영상은 탭 제목, 나머지는 주소의 파일 이름
-const nameOf = (t, e, i) => (i === 0 || e.kind === "hls" ? t.title || e.page_title : base(e.url) || t.title) || "video";
+// 스마트 네이밍 결과가 있으면 그것을 씀
+const suggested = new Map();
+const nameOf = (t, e, i) => (i === 0 || e.kind === "hls" ? suggested.get(t.id) || t.title || e.page_title : base(e.url) || t.title) || "video";
 
 function variantOf(t, e) {
   const url = choice.get(keyOf(t, e));
@@ -253,6 +255,11 @@ async function loadTabs() {
 async function refreshDups() {
   for (const t of tabs) {
     const l = det.get(t.id) ?? [];
+    const sig = `${t.url}|${t.title}`;
+    if (l.length && suggested.get(`${t.id}:sig`) !== sig) {
+      suggested.set(`${t.id}:sig`, sig);
+      suggested.set(t.id, (await send({ type: "naming:suggest", tabId: t.id }).catch(() => null))?.name || "");
+    }
     for (let i = 0; i < l.length; i++) {
       const r = await send({ type: "dupcheck", filename: nameOf(t, l[i], i) });
       dups.set(keyOf(t, l[i]), r?.dup ?? null);

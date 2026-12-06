@@ -12,6 +12,7 @@ const P = {
   windows: '<rect x="3" y="8" width="13" height="12" rx="2"/><path d="M8 8V6a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-3"/>',
   gear: '<path d="M10.3 3h3.4l.5 2.4 1.8 1 2.3-.8 1.7 2.9-1.8 1.6v2l1.8 1.6-1.7 2.9-2.3-.8-1.8 1-.5 2.4h-3.4l-.5-2.4-1.8-1-2.3.8-1.7-2.9L5.8 13v-2L4 9.4l1.7-2.9 2.3.8 1.8-1z"/><circle cx="12" cy="12" r="3"/>',
   play: '<path d="M8 5v14l11-7z"/>',
+  pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/>',
 };
 
 export function icon(name, size = 20) {

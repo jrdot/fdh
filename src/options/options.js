@@ -3,6 +3,7 @@ import { icon } from "../ui/icons.js";
 import { ORDER } from "../lib/status.js";
 import { fmtTime } from "../pages/util.js";
 import * as db from "../lib/db.js";
+import { initNaming } from "./naming-ui.js";
 
 const $ = (id) => document.getElementById(id);
 const send = (m) => chrome.runtime.sendMessage(m);
@@ -95,6 +96,8 @@ function spy() {
   buildNotifyRows();
   await buildKeys();
   bind(await send({ type: "settings:get" }));
+  await initNaming();
+  document.addEventListener("fdh:settings", (e) => bind(e.detail));
   filesInfo();
   spy();
 

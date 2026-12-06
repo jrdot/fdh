@@ -12,9 +12,9 @@
   - 페이지 공통 틀: `src/pages/app.css`(토큰만 씀), `src/pages/shell.js`(상단 이동 메뉴·테마 버튼). 옛 `common.css`는 더 쓰지 않음(삭제는 승인 후)
   - 로그 컬럼 숨김 저장 키를 `log_hidden_cols_v2`로 바꿔 시안 기본 컬럼 9개가 보이게 함
   - 토큰 추가: `info-bg`·`info-fg`(배너·다운로드 칩). 라이트 값은 임시
+- 스마트 네이밍: 설정 키 `naming_template`·`naming_max_len`·`naming_doc_first`·`naming_rules`. 이름은 서비스 워커 `naming:suggest`가 탭에 `pageInfo`를 주입해 만듦(영상 제목 = og:title·twitter:title, 문서 제목 = document.title). 패널·전체 탭·받기 단축키가 이 이름을 씀. 규칙은 위에서부터 첫 일치, 표에서 끌어서 순서 바꿈
 - 다음 할 일
-  1. 스마트 네이밍(설정 섹션 + 사이트 규칙 편집 창 + TOML + 미리보기)
-  2. 테스트 후 라이트 시안 반영·검토
+  1. 테스트 후 라이트 시안 반영·검토
 
 ## 사용자 결정 기록
 | 일자 | 결정 |

@@ -4,6 +4,7 @@ import { classifyResponse, directSize, header } from "../lib/detect.js";
 import { isMaster, parseMaster, parseMedia, pickVariant } from "../lib/m3u8.js";
 import { extractCode, normCode, normName, codeMatches, classify, LABELS } from "../lib/videocode.js";
 import { withExt, joinDir, extFromUrl, sanitize } from "../lib/filename.js";
+import { NAMING_DEFAULTS, resolve as resolveNaming, buildName, pageInfo } from "../lib/naming.js";
 import * as db from "../lib/db.js";
 import { badgeState } from "../lib/status.js";
 import { toolbarIcons, NOTIFY_ICON } from "../lib/icon.js";
@@ -18,6 +19,7 @@ const DEFAULT_SETTINGS = {
   auto_add_files: true,
   panel_mode: "popup",
   theme: "system",
+  ...NAMING_DEFAULTS,
 
   // 상태별 표시 위치(설정 > 알림). badge_*: 툴바 아이콘, notify_*: 데스크톱 알림
   badge_scanning: true,
@@ -757,8 +759,26 @@ chrome.commands.onCommand.addListener(async (cmd, tab) => {
   const [e] = await getTabList(tab.id);
   if (!e) return;
   const v = e.variants?.length ? pickVariant(e.variants, s.preferred_quality) : null;
-  await enqueue({ tabId: tab.id, entryId: e.id, variantUrl: v?.url, filename: tab.title || e.page_title || "video" });
+  const { name } = await suggestName(tab.id);
+  await enqueue({ tabId: tab.id, entryId: e.id, variantUrl: v?.url, filename: name || tab.title || e.page_title || "video" });
 });
+
+// ---------- 스마트 네이밍 ----------
+// 탭 주소에 맞는 규칙으로 이름을 만듦. 페이지에 주입할 수 없으면 탭 제목만 씀
+async function suggestName(tabId, override) {
+  const tab = await chrome.tabs.get(tabId).catch(() => null);
+  if (!tab) return { name: "" };
+  const s = override ? { ...(await settings()), ...override } : await settings();
+  const r = resolveNaming(s, tab.url || "");
+  let info = { doc: tab.title || "", video: "", selector: "" };
+  try {
+    const [res] = await chrome.scripting.executeScript({ target: { tabId }, func: pageInfo, args: [r.selector] });
+    if (res?.result) info = { ...res.result, doc: res.result.doc || info.doc };
+  } catch {}
+  let hostname = "";
+  try { hostname = new URL(tab.url).hostname; } catch {}
+  return { name: buildName(r, { ...info, hostname }), url: tab.url, rule: r.rule?.site ?? null, ...info };
+}
 
 // ---------- 작업 제어 ----------
 async function abortJob(id) {
@@ -911,6 +931,7 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
         return { list, preferred_quality: s.preferred_quality, scanning: scanning.has(m.tabId) };
       }
       case "dupcheck": return { dup: await dupCheck(m.filename) };
+      case "naming:suggest": return suggestName(m.tabId, m.settings);
       case "enqueue": return enqueue(m);
       case "remove-detected":
         await withTab(m.tabId, (list) => list.filter((e) => e.id !== m.entryId));

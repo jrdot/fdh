@@ -40,12 +40,21 @@ const hostOf = (u) => { try { return new URL(u).hostname; } catch { return ""; }
 // 감지 상태 뱃지는 카드마다 이름으로 다시 판정한 중복 여부를 따름
 let detList = [];
 let detScanning = false;
+let suggested = "";
+let suggestSig = "";
 
 async function renderDetected() {
   const { list, preferred_quality, scanning } = await send({ type: "detected", tabId: tab.id });
   preferred = preferred_quality;
   detList = list ?? [];
   detScanning = scanning;
+
+  // 스마트 네이밍 이름은 탭 주소·제목이 바뀔 때만 다시 받음
+  const sig = `${tab.url}|${tab.title}`;
+  if (detList.length && suggestSig !== sig) {
+    suggestSig = sig;
+    suggested = (await send({ type: "naming:suggest", tabId: tab.id }).catch(() => null))?.name || "";
+  }
   const box = $("detected");
   box.textContent = "";
   renderDetState(detList, scanning);
@@ -85,7 +94,7 @@ function postStatus() {
 
 function detectCard(e) {
   const card = el("div", { className: "card" });
-  const name = el("input", { className: "name", value: tab.title || e.page_title || "video", spellcheck: false });
+  const name = el("input", { className: "name", value: suggested || tab.title || e.page_title || "video", spellcheck: false });
   const go = el("button", { className: "go" }, icon("download", 16), "받기");
   const meta = el("div", { className: "meta" });
   let sel = null;
