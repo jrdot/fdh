@@ -11,7 +11,7 @@ const save = (patch) => send({ type: "settings:set", patch });
 // 알림 표 행: 뱃지 글자, 언제, 툴바 설정 키, 데스크톱 설정 키. 행 순서는 표시 우선순위(ORDER)
 const STATES = {
   error: ["오류", "타임아웃·예외로 멈춤", "badge_error", "notify_error"],
-  downloading: ["다운", "받는 중(받는 항목 수 표시)", "badge_downloading", "notify_downloading"],
+  downloading: ["다운", "받는 중(받는 중·대기 항목 수 표시)", "badge_downloading", "notify_downloading"],
   completed: ["완료", "받기가 모두 끝남(패널을 열면 지움)", "badge_completed", "notify_complete"],
   found: ["검색 완료", "받을 수 있는 영상을 찾음", "badge_found", "notify_found"],
   dup: ["중복", "찾은 영상이 모두 파일목록에 있음", "badge_dup", "notify_dup"],

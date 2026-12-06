@@ -7,6 +7,7 @@ import { withExt, joinDir, extFromUrl, sanitize } from "../lib/filename.js";
 import * as db from "../lib/db.js";
 import { badgeState } from "../lib/status.js";
 import { toolbarIcons, NOTIFY_ICON } from "../lib/icon.js";
+import { PANEL_MODES, applyPanelMode, openPanelWindow, toggleFloating } from "./panel.js";
 
 const DEFAULT_SETTINGS = {
   max_concurrent_downloads: 6,
@@ -239,6 +240,7 @@ async function onDetected(kind, d, headers) {
       const rest = list.filter((e) => !(e.kind === "hls" && urls.has(e.url)));
       return [...rest, { ...base, id: crypto.randomUUID(), kind: "hls", url: d.url, master_url: d.url, variants }];
     });
+    enrichVariants(d.tabId, d.url, variants, headers);
     return;
   }
 
@@ -247,8 +249,29 @@ async function onDetected(kind, d, headers) {
     if (list.some((e) => e.url === d.url || e.variants?.some((v) => v.url === d.url))) return null;
     return [...list, {
       ...base, id: crypto.randomUUID(), kind: "hls", url: d.url, master_url: null,
-      variants: [{ url: d.url, width: 0, height: 0, bandwidth: 0, codecs: "", duration: media?.duration ?? 0, live: media?.live ?? false }],
+      variants: [{ url: d.url, width: 0, height: 0, bandwidth: 0, codecs: "", duration: media?.duration ?? 0, live: media?.live ?? false, encryption: media?.encryption ?? "" }],
     }];
+  });
+}
+
+// master의 variant playlist를 읽어 길이·암호화 방식을 채움(감지 카드의 용량·정보 줄에 씀)
+async function enrichVariants(tabId, masterUrl, variants, headers) {
+  const info = await Promise.all(variants.map(async (v) => {
+    try {
+      const m = parseMedia(await fetchText(v.url, headers), v.url);
+      return { duration: m.duration, live: m.live, encryption: m.encryption };
+    } catch { return null; }
+  }));
+  if (!info.some(Boolean)) return;
+  await withTab(tabId, (list) => {
+    const i = list.findIndex((e) => e.url === masterUrl);
+    if (i < 0) return null;
+    const e = list[i];
+    const next = { ...e, variants: e.variants.map((v) => {
+      const k = variants.findIndex((x) => x.url === v.url);
+      return info[k] ? { ...v, ...info[k] } : v;
+    }) };
+    return list.map((x, j) => (j === i ? next : x));
   });
 }
 
@@ -865,6 +888,16 @@ async function recover() {
 }
 const ready = recover().catch((e) => console.warn("recover", e));
 
+// ---------- 패널 형태 ----------
+settings().then((s) => applyPanelMode(s.panel_mode)).catch((e) => console.warn("panel mode", e));
+
+// 툴바 클릭은 팝업이 꺼진 윈도우형·플로팅에서만 여기로 옴
+chrome.action.onClicked.addListener(async (tab) => {
+  const { panel_mode } = await settings();
+  if (panel_mode === "floating") await toggleFloating(tab.id);
+  else await openPanelWindow(tab.id);
+});
+
 // ---------- 메시지 ----------
 chrome.runtime.onMessage.addListener((m, sender, reply) => {
   if (m.target === "offscreen") return;
@@ -899,14 +932,22 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
       case "history:clear": return clearHistory();
       case "settings:reset":
         await (settingsLock = settingsLock.then(() => chrome.storage.local.set({ settings: DEFAULT_SETTINGS })));
+        await applyPanelMode(DEFAULT_SETTINGS.panel_mode);
         refreshBadges();
         return DEFAULT_SETTINGS;
       case "panel:opened": await setFlags({ error: false, complete: false }); return { ok: true };
+      // 창 전환: 사이드바·박스형은 사용자 동작이 필요해 패널 페이지가 직접 엶
+      case "panel:open":
+        if (!PANEL_MODES.includes(m.mode)) return { error: "bad mode" };
+        if (m.mode === "window") await openPanelWindow(m.tabId);
+        else if (m.mode === "floating") await toggleFloating(m.tabId);
+        return { ok: true };
       case "resume": return resumeJobs(m.ids);
       case "restart": return restartJobs(m.ids, m.force);
       case "settings:get": return settings();
       case "settings:set": {
         const s = await saveSettings(m.patch);
+        if ("panel_mode" in m.patch) await applyPanelMode(s.panel_mode);
         pump();
         refreshBadges();
         return s;

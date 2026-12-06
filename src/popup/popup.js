@@ -4,6 +4,10 @@ import { applyTheme, toggleTheme, currentTheme } from "../ui/theme.js";
 
 const $ = (id) => document.getElementById(id);
 const send = (m) => chrome.runtime.sendMessage(m);
+const MODES = ["popup", "window", "sidebar", "floating"];
+const MODE_NAME = { popup: "박스형", window: "윈도우형", sidebar: "사이드바", floating: "플로팅" };
+const MODE = MODES.includes(new URLSearchParams(location.search).get("mode")) ? new URLSearchParams(location.search).get("mode") : "popup";
+const NEXT = MODES[(MODES.indexOf(MODE) + 1) % MODES.length];
 const LIVE = new Set(["queued", "downloading", "finalizing"]);
 const FAIL = new Set(["failed", "incomplete", "interrupted", "cancelled"]);
 
@@ -83,8 +87,8 @@ function detectCard(e) {
   // HLS 크기는 대역폭 × 길이로 어림함
   const updateInfo = () => {
     if (e.kind === "direct") sizeEl.textContent = fmtBytes(e.size) || "";
-    else sizeEl.textContent = variant?.bandwidth && variant?.duration ? `약 ${fmtBytes((variant.bandwidth * variant.duration) / 8)}` : "";
-    const parts = [e.kind === "hls" ? mbps(variant?.bandwidth) : "", variant?.codecs?.split(",")[0] ?? ""].filter(Boolean);
+    else sizeEl.textContent = variant?.bandwidth && variant?.duration ? fmtBytes((variant.bandwidth * variant.duration) / 8) : "";
+    const parts = [variant?.encryption ?? "", e.kind === "hls" ? mbps(variant?.bandwidth) : "", variant?.codecs?.split(",")[0] ?? ""].filter(Boolean);
     meta.className = "meta";
     meta.textContent = parts.join(" · ");
   };
@@ -187,8 +191,9 @@ function jobCard(j) {
   const title = j.kind === "hls" && j.ext ? `${j.filename}.${j.ext}` : j.filename;
   const size = j.out_bytes || (done ? j.bytes : 0) || j.size || 0;
 
+  // 삭제 하나로 취소·목록 제거까지 처리함. 받는 중이면 취소한 뒤 받던 데이터를 지움
   const del = async () => {
-    const what = done ? "저장된 파일을 디스크에서 지움" : "받던 데이터를 지움";
+    const what = done ? "저장된 파일을 디스크에서 지우고 목록에서 뺌" : live || paused ? "받기를 취소하고 받던 데이터를 지움" : "받던 데이터를 지우고 목록에서 뺌";
     if (!confirm(`${what}\n${title}\n\n되돌릴 수 없음. 지울까?`)) return;
     await send({ type: "delete-file", id: j.id });
     renderJobs();
@@ -196,20 +201,15 @@ function jobCard(j) {
 
   const fn = el("div", { className: "fn" },
     iconButton("folder", "folder", "폴더 열기", act("show", { id: j.id }), !done),
-    iconButton("trash", "del", "파일 삭제", del, live),
+    iconButton("trash", "del", "삭제", del),
     iconButton("refresh", "redo", done ? "재다운로드" : "다시 시도",
       done ? act("restart", { ids: [j.id], force: true }) : act("resume", { ids: [j.id] }), !(done || failed)),
     j.status === "downloading"
       ? iconButton("pause", "pause", "일시정지", act("pause", { id: j.id }))
       : iconButton("download", "resume", "받기(재개)", act("resume", { ids: [j.id] }), !paused));
 
-  // ✕: 받는 중이면 취소, 그 외에는 목록에서 뺌(로그에는 남음)
-  const x = live || paused
-    ? iconButton("x", "close", "취소", act("abort", { id: j.id }))
-    : iconButton("x", "close", "목록에서 제거", act("hide", { id: j.id }));
-
   return el("div", { className: "card" },
-    el("div", { className: "title" }, el("span", { textContent: title }), x),
+    el("div", { className: "title" }, el("span", { textContent: title })),
     el("div", { className: "body" },
       thumb(j.poster, j.duration_total_s),
       el("div", { className: "info" },
@@ -247,15 +247,57 @@ function themeIcon() {
 }
 
 $("logo").append(icon("download", 20), "FDH");
-$("openLog").append(icon("list", 20));
+$("openLog").append(icon("log", 20));
 $("openSettings").append(icon("gear", 20));
+$("switchMode").append(icon("windows", 20));
+$("switchMode").title = `창 전환 → ${MODE_NAME[NEXT]}`;
+$("switchMode").onclick = switchMode;
 $("theme").onclick = async () => { await toggleTheme(); themeIcon(); };
 $("openLog").onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL("src/pages/log.html") });
 // 확장을 다시 불러오기 전(manifest에 설정 페이지가 없을 때)에도 열리게 직접 탭으로 여는 길을 둠
 $("openSettings").onclick = () => chrome.runtime.openOptionsPage().catch(() =>
   chrome.tabs.create({ url: chrome.runtime.getURL("src/options/options.html") }));
 
+// ---------- 창 전환 ----------
+// 박스형 → 윈도우형 → 사이드바 → 플로팅 → 박스형 순서. 다음 형태를 툴바 기본값으로 저장하고 바로 연 뒤 지금 패널을 닫음
+// 사이드바·박스형 열기는 클릭 직후에만 허용되므로 저장보다 먼저 부름
+async function switchMode() {
+  const opened = NEXT === "sidebar" ? chrome.sidePanel.open({ windowId: tab.windowId }) : null;
+  await send({ type: "settings:set", patch: { panel_mode: NEXT } });
+  await opened;
+  if (NEXT === "popup") {
+    await chrome.windows.update(tab.windowId, { focused: true });
+    await chrome.action.openPopup({ windowId: tab.windowId }).catch(() => {});
+  } else if (NEXT !== "sidebar") {
+    await send({ type: "panel:open", mode: NEXT, tabId: tab.id });
+  }
+  closeSelf();
+}
+
+function closeSelf() {
+  if (MODE === "floating") parent.postMessage({ fdh: "close" }, "*");
+  else if (MODE === "sidebar" && chrome.sidePanel.close) chrome.sidePanel.close({ windowId: tab.windowId }).catch(() => window.close());
+  else window.close();
+}
+
+// 박스형 외 형태는 열어 둔 채로 쓰므로 감지 목록도 갱신함. 이름을 고치는 중이면 건드리지 않음
+let detSig = "";
+async function refreshDetected() {
+  if ($("detected").contains(document.activeElement)) return;
+  const r = await send({ type: "detected", tabId: tab.id });
+  const sig = JSON.stringify([r.scanning, (r.list ?? []).map((e) => [e.id, e.dup, e.variants?.map((v) => [v.duration, v.encryption])])]);
+  if (sig !== detSig) { detSig = sig; await renderDetected(); }
+}
+
+// 사이드바는 같은 창의 활성 탭을 따라감
+async function followTab(tabId) {
+  tab = await chrome.tabs.get(tabId);
+  detSig = "";
+  await refreshDetected();
+}
+
 (async () => {
+  document.body.classList.add(`mode-${MODE}`);
   await applyTheme();
   themeIcon();
   // ?tab=ID: 별도 창이나 테스트에서 대상 탭을 지정함
@@ -267,4 +309,10 @@ $("openSettings").onclick = () => chrome.runtime.openOptionsPage().catch(() =>
   await renderDetected();
   await renderJobs();
   setInterval(renderJobs, 1000);
+  if (MODE === "popup") return;
+  setInterval(refreshDetected, 2000);
+  if (MODE === "sidebar") {
+    chrome.tabs.onActivated.addListener((a) => { if (a.windowId === tab.windowId) followTab(a.tabId); });
+    chrome.tabs.onUpdated.addListener((id, c) => { if (id === tab.id && (c.url || c.title)) followTab(id); });
+  }
 })();

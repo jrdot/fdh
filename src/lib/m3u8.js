@@ -53,7 +53,8 @@ export function pickVariant(variants, preferredHeight = 1080) {
   return variants.find((v) => v.height && v.height <= preferredHeight) ?? variants[variants.length - 1];
 }
 
-// 반환: { segments:[{url,duration,seq,key,map}], targetDuration, duration, live, mediaSequence, fmp4 }
+// 반환: { segments:[{url,duration,seq,key,map}], targetDuration, duration, live, mediaSequence, fmp4, encryption }
+// encryption: 첫 암호화 구간의 METHOD(예: AES-128), 없으면 빈 문자열
 export function parseMedia(text, baseUrl) {
   const lines = text.split(/\r?\n/).map((l) => l.trim());
   let seq = 0;
@@ -94,7 +95,8 @@ export function parseMedia(text, baseUrl) {
 
   const duration = segments.reduce((t, s) => t + s.duration, 0);
   const fmp4 = segments.some((s) => s.map) || segments.some((s) => /\.(m4s|mp4|m4v|m4a)(\?|$)/i.test(s.url));
-  return { segments, targetDuration, duration, live: !ended, mediaSequence, fmp4 };
+  const encryption = segments.find((s) => s.key)?.key.method ?? "";
+  return { segments, targetDuration, duration, live: !ended, mediaSequence, fmp4, encryption };
 }
 
 function parseRange(s, prevEnd) {

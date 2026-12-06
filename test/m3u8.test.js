@@ -45,6 +45,7 @@ test("media 파싱: seq, key, 절대 URL, 길이", () => {
   assert.equal(m.duration, 17.5);
   assert.equal(m.live, false);
   assert.equal(m.fmp4, false);
+  assert.equal(m.encryption, "AES-128");
 });
 
 test("fMP4 감지", () => {

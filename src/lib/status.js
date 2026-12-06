@@ -4,6 +4,7 @@
 
 export const ORDER = ["error", "downloading", "completed", "found", "dup", "scanning", "none"];
 
+// 다운 배지 수: 받는 중(마무리 포함) + 대기
 const ACTIVE = new Set(["queued", "downloading", "finalizing"]);
 
 // 배지 모양. color는 배경, text는 글자색
